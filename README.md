@@ -12,10 +12,5 @@ Forked from https://github.com/mtrubs/intellibot
 * ##### Supported Resource File
 * ##### Supported IF/ELSE Syntax
 
-### In planning:
-+ Refactor variable, keyword
-+ Enhance case execution
-+ Suite execution
-+ Run keyword by list 
-+ Show report result
+
 <!-- Plugin description end -->
