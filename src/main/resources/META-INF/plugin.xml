@@ -47,6 +47,7 @@
                                implementationClass="com.github.nghiatm.robotframeworkplugin.psi.RobotParserDefinition"/>
         <lang.psiStructureViewFactory language="Robot"
                                       implementationClass="com.github.nghiatm.robotframeworkplugin.ide.structure.RobotStructureViewFactory"/>
+        <lang.namesValidator language="Robot" implementationClass="com.github.nghiatm.robotframeworkplugin.ide.RobotNameValidator"/>
 
         <!-- Manipulators -->
         <lang.elementManipulator forClass="com.github.nghiatm.robotframeworkplugin.psi.element.KeywordInvokable"
@@ -55,7 +56,18 @@
                                  implementationClass="com.github.nghiatm.robotframeworkplugin.psi.manip.ArgumentManipulator"/>
         <lang.elementManipulator forClass="com.github.nghiatm.robotframeworkplugin.psi.element.Variable"
                                  implementationClass="com.github.nghiatm.robotframeworkplugin.psi.manip.VariableManipulator"/>
-
+        <lang.elementManipulator forClass="com.github.nghiatm.robotframeworkplugin.psi.element.VariableDefinition"
+                                 implementationClass="com.github.nghiatm.robotframeworkplugin.psi.manip.ArgumentManipulator"/>
+        <lang.elementManipulator forClass="com.github.nghiatm.robotframeworkplugin.psi.element.VariableDefinitionId"
+                                 implementationClass="com.github.nghiatm.robotframeworkplugin.psi.manip.ArgumentManipulator"/>
+        <lang.elementManipulator forClass="com.github.nghiatm.robotframeworkplugin.psi.element.DefinedVariable"
+                                 implementationClass="com.github.nghiatm.robotframeworkplugin.psi.manip.ArgumentManipulator"/>
+        <lang.elementManipulator forClass="com.github.nghiatm.robotframeworkplugin.psi.element.KeywordDefinition"
+                                 implementationClass="com.github.nghiatm.robotframeworkplugin.psi.manip.ArgumentManipulator"/>
+        <lang.elementManipulator forClass="com.github.nghiatm.robotframeworkplugin.psi.element.KeywordStatement"
+                                 implementationClass="com.github.nghiatm.robotframeworkplugin.psi.manip.ArgumentManipulator"/>
+        <lang.elementManipulator forClass="com.github.nghiatm.robotframeworkplugin.psi.element.DefinedKeyword"
+                                 implementationClass="com.github.nghiatm.robotframeworkplugin.psi.manip.ArgumentManipulator"/>
         <!-- Inspections -->
         <!-- Inspections: Compilation -->
         <localInspection language="Robot" shortName="RobotKeywordNotFound"
