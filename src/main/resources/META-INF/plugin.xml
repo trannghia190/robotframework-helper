@@ -11,7 +11,7 @@
 
     <depends>com.intellij.modules.python</depends>
 <!--    <depends>PythonCore</depends>-->
-<!--    <depends optional="true" >com.github.rey5137.robot-runner-plugin</depends>-->
+    <depends optional="true" >com.github.rey5137.robot-runner-plugin</depends>
 
 
     <extensions defaultExtensionNs="com.intellij">
@@ -120,7 +120,8 @@
                          implementationClass="com.github.nghiatm.robotframeworkplugin.ide.inspections.complexity.RobotNestedVariableDefinition"/>
         <!-- Inspections: Deprecated -->
         <!-- TODO: inspection: warn: deprecated settings; '*** user keywords ***', timeout, etc -->
-        <runConfigurationProducer implementation="com.github.nghiatm.robotframeworkplugin.ide.execution.RobotRunConfigurationProducer"/>
+        <runConfigurationProducer implementation="com.github.nghiatm.robotframeworkplugin.ide.execution.RobotRunnerConfigurationProducer"/>
+<!--        <runConfigurationProducer implementation="com.github.nghiatm.robotframeworkplugin.ide.execution.RobotRunConfigurationProducer"/>-->
         <runLineMarkerContributor language="Robot" id="gradleGroovyRunLineMarkerProvider"
                                   implementationClass="com.github.nghiatm.robotframeworkplugin.ide.execution.RobotRunLineMarkerProvider"/>
 

@@ -5,10 +5,15 @@
 ## [Unreleased]
 
 + Refactor variable, keyword
-+ Enhance case execution
-+ Suite execution
 + Run keyword by list
 + Show report result
+
+## [0.0.1-5]
+### Added
+- Run using Robot Runner Plugin (if enabled)
+- Add variable config 
+### Changed
+- Update execute command
 
 ## [0.0.1-4]
 ### Fixed
