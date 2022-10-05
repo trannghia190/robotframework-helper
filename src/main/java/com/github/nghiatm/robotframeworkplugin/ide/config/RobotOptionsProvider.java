@@ -37,7 +37,7 @@ public class RobotOptionsProvider implements PersistentStateComponent<RobotOptio
         public boolean debug = false;
         public boolean capitalizeKeywords = true;
         public boolean inlineVariableSearch = false;
-        public boolean searchChildKeywords = false;
+        public boolean searchChildKeywords = true;
         public boolean expandSuperSpaces = true;
         public Map<String, String> variables = new HashMap<>();
 
