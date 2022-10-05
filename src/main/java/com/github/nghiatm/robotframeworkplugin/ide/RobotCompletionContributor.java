@@ -20,6 +20,7 @@ import com.intellij.codeInsight.completion.CompletionType;
 import com.intellij.codeInsight.lookup.LookupElement;
 import com.intellij.codeInsight.lookup.LookupElementBuilder;
 import com.intellij.codeInsight.lookup.TailTypeDecorator;
+import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.patterns.PlatformPatterns;
@@ -40,6 +41,7 @@ import static com.intellij.patterns.PlatformPatterns.psiElement;
  */
 public class RobotCompletionContributor extends CompletionContributor {
 
+    public static final int CELL_SEPRATOR_SPACE = 4;
     private static final TailType NEW_LINE = TailType.createSimpleTailType('\n');
     private static final TailType SUPER_SPACE = new TailType() {
         @Override
@@ -47,26 +49,18 @@ public class RobotCompletionContributor extends CompletionContributor {
             Document document = editor.getDocument();
             int textLength = document.getTextLength();
             CharSequence chars = document.getCharsSequence();
-            if (tailOffset < textLength - 3 && chars.charAt(tailOffset) == ' ' && chars.charAt(tailOffset + 1) == ' ' && chars.charAt(tailOffset + 2) == ' ' && chars.charAt(tailOffset + 3) == ' ') {
-                // if we already have the 4 spaces then move the caret to after them
-                return moveCaret(editor, tailOffset, 4);
-            } else if (tailOffset < textLength - 2 && chars.charAt(tailOffset) == ' ' && chars.charAt(tailOffset + 1) == ' ' && chars.charAt(tailOffset + 2) == ' ') {
-                // if we only have 3 space then add 1 and move the caret after both
-                document.insertString(tailOffset, " ");
-                return moveCaret(editor, tailOffset, 4);
-            } else if (tailOffset < textLength - 1 && chars.charAt(tailOffset) == ' ' && chars.charAt(tailOffset + 1) == ' ' ) {
-                // if we only have 2 space then add 2 and move the caret after both
-                document.insertString(tailOffset, "  ");
-                return moveCaret(editor, tailOffset, 4);
-            } else if (tailOffset < textLength && chars.charAt(tailOffset) == ' ') {
-                // if we only have 1 space then add 3 and move the caret after both
-                document.insertString(tailOffset, "   ");
-                return moveCaret(editor, tailOffset, 4);
-            } else {
-                // if there are not spaces then add 4 and move the caret after them
-                document.insertString(tailOffset, "    ");
-                return moveCaret(editor, tailOffset, 4);
+            int spaceCount = 0;
+            for (int i = tailOffset; i < textLength && chars.charAt(i) == ' '; i++) {
+                if (++spaceCount >= CELL_SEPRATOR_SPACE)
+                    break;
             }
+            if (spaceCount < CELL_SEPRATOR_SPACE) {
+                String toAdd = new String(new char[CELL_SEPRATOR_SPACE - spaceCount]).replace("\0", " ");
+                //document.insertString(tailOffset, toAdd);
+                Runnable runnable = () -> document.insertString(tailOffset, toAdd);
+                WriteCommandAction.runWriteCommandAction(editor.getProject(), runnable);
+            }
+            return moveCaret(editor, tailOffset, CELL_SEPRATOR_SPACE);
         }
     };
 
@@ -242,6 +236,9 @@ public class RobotCompletionContributor extends CompletionContributor {
 //        }
     }
 
+//LookupElementBuilder.create(String): with one parameter, it is the target text, and also the lookup text
+//                    .withLookupString(text): add a lookup text
+//                    .withPresentableText(prompt): the text displayed in popup window
     private static void addVariablesToResult(@NotNull final Collection<DefinedVariable> variables,
                                              @NotNull final CompletionResultSet result,
                                              @Nullable PsiElement position) {
@@ -303,9 +300,10 @@ public class RobotCompletionContributor extends CompletionContributor {
         }
     }
 
-    @Override
-    public void fillCompletionVariants(@NotNull final CompletionParameters parameters, @NotNull CompletionResultSet result) {
-        // debugging point
-        super.fillCompletionVariants(parameters, result);
-    }
+//    @Override
+//    public void fillCompletionVariants(@NotNull final CompletionParameters parameters, @NotNull CompletionResultSet result) {
+//        // debugging point
+//        super.fillCompletionVariants(parameters, result);
+//        debug("fillCompletionVariants", "called");
+//    }
 }

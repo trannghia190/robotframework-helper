@@ -28,6 +28,7 @@
         <projectService
                 serviceImplementation="com.github.nghiatm.robotframeworkplugin.ide.config.RobotOptionsProvider"/>
         <projectService serviceImplementation="com.github.nghiatm.robotframeworkplugin.psi.RobotProjectData" />
+        <typedHandler implementation="com.github.nghiatm.robotframeworkplugin.ide.RobotTypedHandlerDelegate"/>
 
         <fileTypeFactory implementation="com.github.nghiatm.robotframeworkplugin.psi.RobotFileTypeHandler"/>
         <colorSettingsPage implementation="com.github.nghiatm.robotframeworkplugin.ide.config.RobotColorsPage"/>
