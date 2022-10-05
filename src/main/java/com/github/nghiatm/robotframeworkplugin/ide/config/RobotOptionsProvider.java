@@ -1,5 +1,7 @@
 package com.github.nghiatm.robotframeworkplugin.ide.config;
 
+import com.intellij.notification.NotificationDisplayType;
+import com.intellij.notification.NotificationsConfiguration;
 import com.intellij.openapi.components.PersistentStateComponent;
 import com.intellij.openapi.components.ServiceManager;
 import com.intellij.openapi.components.State;
@@ -22,6 +24,12 @@ import java.util.Map;
         }
 )
 public class RobotOptionsProvider implements PersistentStateComponent<RobotOptionsProvider.State> {
+
+    static {
+        NotificationsConfiguration.getNotificationsConfiguration().register(
+                "intellibot.debug", NotificationDisplayType.NONE);
+    }
+
 
     public static class State {
         public boolean transitiveImports = true;

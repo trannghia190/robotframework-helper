@@ -3,12 +3,10 @@ package com.github.nghiatm.robotframeworkplugin.psi.element;
 import com.github.nghiatm.robotframeworkplugin.ide.config.RobotOptionsProvider;
 import com.github.nghiatm.robotframeworkplugin.ide.icons.RobotIcons;
 import com.github.nghiatm.robotframeworkplugin.psi.dto.ImportType;
-import com.github.nghiatm.robotframeworkplugin.psi.dto.VariableDto;
 import com.github.nghiatm.robotframeworkplugin.psi.ref.PythonResolver;
 import com.github.nghiatm.robotframeworkplugin.psi.ref.RobotPythonClass;
 import com.github.nghiatm.robotframeworkplugin.psi.ref.RobotPythonFile;
 import com.github.nghiatm.robotframeworkplugin.psi.util.PerformanceCollector;
-import com.github.nghiatm.robotframeworkplugin.psi.util.ReservedVariable;
 import com.intellij.lang.ASTNode;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
@@ -37,7 +35,7 @@ import java.util.List;
  */
 public class HeadingImpl extends RobotPsiElementBase implements Heading {
 
-    private static final String ROBOT_BUILT_IN = "BuiltIn";
+    public static final String ROBOT_BUILT_IN = "BuiltIn";
     private static final String WITH_NAME = "WITH NAME";
     private static Collection<DefinedVariable> BUILT_IN_VARIABLES = null;
     private Collection<KeywordInvokable> invokedKeywords;
@@ -88,14 +86,19 @@ public class HeadingImpl extends RobotPsiElementBase implements Heading {
     public void subtreeChanged() {
         super.subtreeChanged();
         if (isSettings()) {
+            this.keywordFiles = null;
             PsiFile file = getContainingFile();
             if (file instanceof RobotFile) {
                 ((RobotFile) file).importsChanged();
             }
         }
-        this.definedKeywords = null;
-        this.testCases = null;
-        this.keywordFiles = null;
+        if (containsKeywordDefinitions())
+            this.definedKeywords = null;
+        if (containsTestCases())
+            this.testCases = null;
+        if (containsVariables())
+            this.declaredVariables = null;
+
         this.invokedKeywords = null;
         this.invokableReferences = null;
         this.usedVariables = null;
@@ -130,54 +133,20 @@ public class HeadingImpl extends RobotPsiElementBase implements Heading {
 
     @NotNull
     private Collection<DefinedVariable> collectVariables() {
+        if (! containsVariables())
+            return Collections.emptySet();
+
         Collection<DefinedVariable> results = new LinkedHashSet<DefinedVariable>();
-        addBuiltInVariables(results);
         if (containsVariables()) {
             for (PsiElement child : getChildren()) {
                 if (child instanceof DefinedVariable) {
                     results.add((DefinedVariable) child);
                 }
             }
-//        } else if (containsImports()) {
-//            for (KeywordFile imported : getImportedFiles()) {
-//                if (imported.getImportType() == ImportType.VARIABLES) {
-//                    results.addAll(imported.getDefinedVariables());
-//                }
-//            }
         }
         return results;
     }
 
-    private void addBuiltInVariables(@NotNull Collection<DefinedVariable> variables) {
-        variables.addAll(getBuiltInVariables());
-    }
-
-    // TODO: code highlight is not quite working; see KyleEtlPubAdPart.robot; think it has to do with name difference GLOBAL_VARIABLE vs CURDIR etc
-    private synchronized Collection<DefinedVariable> getBuiltInVariables() {
-        if (BUILT_IN_VARIABLES == null) {
-            Collection<DefinedVariable> results = new LinkedHashSet<DefinedVariable>();
-
-            PsiElement tmp = null;
-            // optimized here: all variable.getVariable(getProject()) return same object,
-            // so now only call variable.getVariable(getProject()) only once
-            PsiElement pythonVariable = null;
-            for (ReservedVariable variable : ReservedVariable.values()) {
-                if (pythonVariable == null) {
-                    pythonVariable = variable.getVariable(getProject());
-                }
-                if (pythonVariable != null) {
-                    // already formatted ${X}
-                    results.add(new VariableDto(pythonVariable, variable.getVariable(), variable.getScope()));
-                }
-            }
-
-            BUILT_IN_VARIABLES = results.isEmpty() ?
-                    Collections.<DefinedVariable>emptySet() :
-                    Collections.unmodifiableCollection(results);
-        }
-
-        return BUILT_IN_VARIABLES;
-    }
 
     @NotNull
     @Override
