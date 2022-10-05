@@ -1,8 +1,15 @@
 package com.github.nghiatm.robotframeworkplugin.ide.config;
 
-import com.intellij.openapi.components.*;
+import com.intellij.openapi.components.PersistentStateComponent;
+import com.intellij.openapi.components.ServiceManager;
+import com.intellij.openapi.components.State;
+import com.intellij.openapi.components.Storage;
+import com.intellij.openapi.components.StoragePathMacros;
 import com.intellij.openapi.project.Project;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * @author mrubino
@@ -22,6 +29,8 @@ public class RobotOptionsProvider implements PersistentStateComponent<RobotOptio
         public boolean debug = false;
         public boolean capitalizeKeywords = true;
         public boolean inlineVariableSearch = false;
+        public Map<String, String> variables = new HashMap<>();
+
     }
 
     private final State state = new State();
@@ -43,6 +52,22 @@ public class RobotOptionsProvider implements PersistentStateComponent<RobotOptio
         this.state.globalVariables = state.globalVariables;
         this.state.capitalizeKeywords = state.capitalizeKeywords;
         this.state.inlineVariableSearch = state.inlineVariableSearch;
+        this.state.variables = state.variables;
+    }
+
+    public void setVariables(Map<String, String> variables){
+        this.state.variables = variables;
+    }
+
+    public void setVariables(String[][] variables){
+        for(int i=0; i< variables.length; i++){
+            String key = variables[i][0];
+            this.state.variables.put(key, variables[i][1]);
+        }
+    }
+
+    public Map<String, String> getVariables(){
+        return this.state.variables;
     }
 
     public boolean isDebug() {

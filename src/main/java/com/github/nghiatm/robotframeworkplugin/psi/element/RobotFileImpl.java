@@ -150,16 +150,5 @@ public class RobotFileImpl extends PsiFileBase implements RobotFile, KeywordFile
         return ".";
     }
 
-    @Override
-    public boolean equals(Object obj){
-        if (this == obj) return true;
-        if (obj == null || getClass() != obj.getClass()) return false;
 
-        if( (obj instanceof RobotFile)
-                && this.getOriginalFile().toString().equalsIgnoreCase(((RobotFile)obj).getOriginalFile().toString())){
-            return true;
-        }else{
-            return super.equals(obj);
-        }
-    }
 }
