@@ -109,6 +109,24 @@ public class PythonResolver {
                 matchedByName = pyClass;
             }
         }
+        if (! name.startsWith("robot.libraries.")) {
+            name = "robot.libraries." + name;
+            for (PyClass pyClass : classes) {
+                String qName = pyClass.getQualifiedName();
+                if (qName != null) {
+                    // For importing 'Library foo.bar.bar'
+                    if (qName.equals(name)) {
+                        return pyClass;
+                    }
+
+                    // For importing 'Library foo.bar'
+                    if (qName.equals(name + "." + shortName)) {
+                        return pyClass;
+                    }
+                }
+            }
+        }
+
         return matchedByName;
     }
 

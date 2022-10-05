@@ -13,8 +13,12 @@ import com.intellij.psi.PsiFile;
 import com.intellij.psi.search.FilenameIndex;
 import com.intellij.psi.search.GlobalSearchScope;
 import com.intellij.psi.search.ProjectScope;
+import com.jetbrains.python.psi.PyFile;
+import com.jetbrains.python.psi.stubs.PyModuleNameIndex;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
 
 /**
  * This handles finding Robot files or python classes/files.
@@ -103,6 +107,14 @@ public class RobotFileManager {
         debug(library, "Attempting class search (python)", project);
         result = PythonResolver.findClass(library, project);
         if (result != null) {
+            addToCache(result, library);
+            return result;
+        }
+
+        debug(library, "Attemping module search", project);
+        List<PyFile> results = PyModuleNameIndex.find(library, project, true);
+        if (! results.isEmpty()) {
+            result = results.get(0);
             addToCache(result, library);
             return result;
         }

@@ -15,6 +15,7 @@
 - space expand will be invoked for robot file only
 - improve the lexical analyzer behaviour in variable table when type ${
 - enable resolve variable which using extended variable syntax. e.g. ${var * 10 + 3}
+- improve python lib search
 ### Fixed
 - not regard ${123} ${-123} as variable
 - solve Project Disposed exception when switch between projects
