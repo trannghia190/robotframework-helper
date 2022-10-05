@@ -38,6 +38,7 @@ public class RobotOptionsProvider implements PersistentStateComponent<RobotOptio
         public boolean capitalizeKeywords = true;
         public boolean inlineVariableSearch = false;
         public boolean searchChildKeywords = false;
+        public boolean expandSuperSpaces = true;
         public Map<String, String> variables = new HashMap<>();
 
     }
@@ -63,6 +64,15 @@ public class RobotOptionsProvider implements PersistentStateComponent<RobotOptio
         this.state.inlineVariableSearch = state.inlineVariableSearch;
         this.state.variables = state.variables;
         this.state.searchChildKeywords = state.searchChildKeywords;
+        this.state.expandSuperSpaces = state.expandSuperSpaces;
+    }
+
+    public void setExpandSuperSpaces(boolean expandSuperSpaces){
+        this.state.expandSuperSpaces = expandSuperSpaces;
+    }
+
+    public boolean getExpandSuperSpaces(){
+        return this.state.expandSuperSpaces;
     }
 
     public void setVariables(Map<String, String> variables){

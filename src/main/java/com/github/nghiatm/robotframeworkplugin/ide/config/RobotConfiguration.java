@@ -33,6 +33,7 @@ public class RobotConfiguration implements SearchableConfigurable, Configurable.
     private JTabbedPane tabbedPane1;
     private JButton addVariableBtn;
     private JCheckBox searchChildKeywords;
+    private JCheckBox expandSuperSpaces;
 
     public RobotConfiguration() {
         this.provider = getOptionProvider();
@@ -95,7 +96,8 @@ public class RobotConfiguration implements SearchableConfigurable, Configurable.
                     provider.capitalizeKeywords() != this.capitalizeKeywords.isSelected() ||
                     provider.inlineVariableSearch() != this.inlineVariableSearch.isSelected()||
                     provider.getVariables().size() != this.variables_table.getRowCount() || isVariablesChange(provider.getVariables(), this.variables_table.getModel()) ||
-                    provider.searchChildKeywords() != this.searchChildKeywords.isSelected()
+                    provider.searchChildKeywords() != this.searchChildKeywords.isSelected() ||
+                    provider.getExpandSuperSpaces() != this.expandSuperSpaces.isSelected()
                     ;
         } else {
             return false;
@@ -153,6 +155,7 @@ public class RobotConfiguration implements SearchableConfigurable, Configurable.
             this.capitalizeKeywords.setSelected(provider.capitalizeKeywords());
             this.inlineVariableSearch.setSelected(provider.inlineVariableSearch());
             this.searchChildKeywords.setSelected(provider.searchChildKeywords());
+            this.expandSuperSpaces.setSelected(provider.getExpandSuperSpaces());
 
             DefaultTableModel defaultTableModel = new DefaultTableModel();
             defaultTableModel.addColumn("Key");
@@ -169,18 +172,4 @@ public class RobotConfiguration implements SearchableConfigurable, Configurable.
     @Override
     public void disposeUIResources() {
     }
-//
-//    private void createUIComponents() {
-//        String[] cols = {"Key", "Value"};
-//        RobotOptionsProvider provider = getOptionProvider();
-//        Map<String, String> variables = provider.getVariables();
-//        String[][] data = new String[variables.size()][2];
-//        int index = 0;
-//        for(Map.Entry<String, String> entry: variables.entrySet()){
-//            data[index][0] = entry.getKey();
-//            data[index][1] = entry.getValue();
-//            index++;
-//        }
-//        variables_table = new JTable(data, cols);
-//    }
 }
