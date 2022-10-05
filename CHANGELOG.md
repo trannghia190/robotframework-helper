@@ -14,12 +14,13 @@
 ### Changed
 - space expand will be invoked for robot file only
 - improve the lexical analyzer behaviour in variable table when type ${
-- enable resolve variable which using extended variable syntax
+- enable resolve variable which using extended variable syntax. e.g. ${var * 10 + 3}
 ### Fixed
 - not regard ${123} ${-123} as variable
 - solve Project Disposed exception when switch between projects
 - fix bug of Library WITH NAME
 - resolve exception if variable text is "${}"
+- process FOR loop
 
 ## [0.0.2-1]
 ### Added

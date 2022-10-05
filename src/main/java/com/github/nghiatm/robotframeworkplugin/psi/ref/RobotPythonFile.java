@@ -8,6 +8,7 @@ import com.github.nghiatm.robotframeworkplugin.psi.element.DefinedVariable;
 import com.github.nghiatm.robotframeworkplugin.psi.element.KeywordFile;
 import com.github.nghiatm.robotframeworkplugin.psi.util.PerformanceCollector;
 import com.github.nghiatm.robotframeworkplugin.psi.util.PerformanceEntity;
+import com.github.nghiatm.robotframeworkplugin.psi.util.PythonParser;
 import com.github.nghiatm.robotframeworkplugin.psi.util.ReservedVariable;
 import com.github.nghiatm.robotframeworkplugin.psi.util.ReservedVariableScope;
 import com.intellij.openapi.project.Project;
@@ -64,13 +65,13 @@ public class RobotPythonFile extends RobotPythonWrapper implements KeywordFile, 
         }
 
         for (PyFunction function : this.pythonFile.getTopLevelFunctions()) {
-            String keyword = functionToKeyword(function.getName());
+            String keyword = PythonParser.keywordName(function);
             if (keyword != null) {
-                results.add(new KeywordDto(function, this.library, keyword, hasArguments(function.getParameterList().getParameters())));
+                results.add(new KeywordDto(function, this.library, keyword, PythonParser.keywordHasArguments(function)));
             }
         }
         for (PyTargetExpression expression : this.pythonFile.getTopLevelAttributes()) {
-            String keyword = functionToKeyword(expression.getName());
+            String keyword = PythonParser.keywordName(expression);
             if (keyword != null) {
                 results.add(new KeywordDto(expression, this.library, keyword, false));
             }
