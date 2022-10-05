@@ -3,18 +3,18 @@ package com.github.nghiatm.robotframeworkplugin.psi.ref;
 import com.github.nghiatm.robotframeworkplugin.psi.dto.ImportType;
 import com.github.nghiatm.robotframeworkplugin.psi.dto.KeywordDto;
 import com.github.nghiatm.robotframeworkplugin.psi.dto.VariableDto;
-import com.github.nghiatm.robotframeworkplugin.psi.util.PerformanceCollector;
-import com.github.nghiatm.robotframeworkplugin.psi.util.ReservedVariableScope;
 import com.github.nghiatm.robotframeworkplugin.psi.element.DefinedKeyword;
 import com.github.nghiatm.robotframeworkplugin.psi.element.DefinedVariable;
 import com.github.nghiatm.robotframeworkplugin.psi.element.KeywordFile;
+import com.github.nghiatm.robotframeworkplugin.psi.util.PerformanceCollector;
+import com.github.nghiatm.robotframeworkplugin.psi.util.PerformanceEntity;
+import com.github.nghiatm.robotframeworkplugin.psi.util.ReservedVariable;
+import com.github.nghiatm.robotframeworkplugin.psi.util.ReservedVariableScope;
 import com.intellij.openapi.project.Project;
 import com.jetbrains.python.psi.PyClass;
 import com.jetbrains.python.psi.PyFile;
 import com.jetbrains.python.psi.PyFunction;
 import com.jetbrains.python.psi.PyTargetExpression;
-import com.github.nghiatm.robotframeworkplugin.psi.util.PerformanceEntity;
-import com.github.nghiatm.robotframeworkplugin.psi.util.ReservedVariable;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Collection;
@@ -82,6 +82,12 @@ public class RobotPythonFile extends RobotPythonWrapper implements KeywordFile, 
         }
         debug.complete();
         return results;
+    }
+
+    @NotNull
+    @Override
+    public Collection<DefinedVariable> getOwnDefinedVariables() {
+        return getDefinedVariables();
     }
 
     @NotNull

@@ -1,7 +1,13 @@
 package com.github.nghiatm.robotframeworkplugin.psi.ref;
 
+import com.github.nghiatm.robotframeworkplugin.ide.config.RobotOptionsProvider;
+import com.github.nghiatm.robotframeworkplugin.psi.RobotProjectData;
 import com.github.nghiatm.robotframeworkplugin.psi.util.LogUtil;
-import com.intellij.notification.*;
+import com.intellij.notification.Notification;
+import com.intellij.notification.NotificationDisplayType;
+import com.intellij.notification.NotificationType;
+import com.intellij.notification.Notifications;
+import com.intellij.notification.NotificationsConfiguration;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiElement;
@@ -9,14 +15,8 @@ import com.intellij.psi.PsiFile;
 import com.intellij.psi.search.FilenameIndex;
 import com.intellij.psi.search.GlobalSearchScope;
 import com.intellij.psi.search.ProjectScope;
-import com.intellij.util.containers.MultiMap;
-import com.github.nghiatm.robotframeworkplugin.ide.config.RobotOptionsProvider;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-
-import java.util.Collection;
-import java.util.HashMap;
-import java.util.Map;
 
 /**
  * This handles finding Robot files or python classes/files.
@@ -26,8 +26,8 @@ import java.util.Map;
  */
 public class RobotFileManager {
 
-    private static final Map<String, PsiElement> FILE_CACHE = new HashMap<String, PsiElement>();
-    private static final MultiMap<PsiElement, String> FILE_NAMES = MultiMap.createSet();
+//    private static final Map<String, PsiElement> FILE_CACHE = new HashMap<String, PsiElement>();
+//    private static final MultiMap<PsiElement, String> FILE_NAMES = MultiMap.createSet();
 
     private RobotFileManager() {
         NotificationsConfiguration.getNotificationsConfiguration().register(
@@ -35,33 +35,16 @@ public class RobotFileManager {
     }
 
     @Nullable
-    private static synchronized PsiElement getFromCache(@NotNull String value) {
-        PsiElement element = FILE_CACHE.get(value);
-        // evict the element if it is from an old instance
-        if (element != null && element.getProject().isDisposed()) {
-            evict(element);
-            return null;
-        }
-        return element;
+    private static synchronized PsiElement getFromCache(@NotNull String value, @NotNull Project project) {
+        return RobotProjectData.getInstance(project).getFromCache(value);
     }
 
     private static synchronized void addToCache(@Nullable PsiElement element, @NotNull String value) {
         if (element != null && !element.getProject().isDisposed()) {
-            FILE_CACHE.put(value, element);
-            FILE_NAMES.putValue(element, value);
+            RobotProjectData.getInstance(element.getProject()).addToCache(element, value);
         }
     }
 
-    public static synchronized void evict(@Nullable PsiElement element) {
-        if (element != null) {
-            Collection<String> keys = FILE_NAMES.remove(element);
-            if (keys != null) {
-                for (String key : keys) {
-                    FILE_CACHE.remove(key);
-                }
-            }
-        }
-    }
 
     @Nullable
     public static PsiElement findRobot(@Nullable String resource, @NotNull Project project,
@@ -89,7 +72,7 @@ public class RobotFileManager {
             }
         }
 
-        PsiElement result = getFromCache(path+file[1]);
+        PsiElement result = getFromCache(path+file[1], project);
             if (result != null) {
             LogUtil.debug("Found ["+resource+"] in cache: "+ result.getContainingFile().getVirtualFile().getCanonicalPath(), "RobotFileManager", "findRobot", project);
             return result;
@@ -108,14 +91,15 @@ public class RobotFileManager {
     public static PsiElement findPython(@Nullable String library, @NotNull Project project,
                                         @NotNull PsiElement originalElement) {
         LogUtil.debug("Start findPython: "+ library, "RobotFileManager", "findPython", project);
-        if(library.contains("${env}")){
+        //TODO get from variable
+        if(library!=null && library.contains("${env}")){
             library= library.replace("${env}", "local");
         }
 
         if (library == null) {
             return null;
         }
-        PsiElement result = getFromCache(library);
+        PsiElement result = getFromCache(library, project);
         if (result != null) {
             LogUtil.debug("Found from cached: "+ result, "RobotFileManager", "findPython", project);
             return result;

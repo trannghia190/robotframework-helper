@@ -1,13 +1,13 @@
 package com.github.nghiatm.robotframeworkplugin.psi.ref;
 
 import com.github.nghiatm.robotframeworkplugin.psi.dto.ImportType;
-import com.github.nghiatm.robotframeworkplugin.psi.util.PerformanceCollector;
 import com.github.nghiatm.robotframeworkplugin.psi.element.DefinedKeyword;
 import com.github.nghiatm.robotframeworkplugin.psi.element.DefinedVariable;
 import com.github.nghiatm.robotframeworkplugin.psi.element.KeywordFile;
+import com.github.nghiatm.robotframeworkplugin.psi.util.PerformanceCollector;
+import com.github.nghiatm.robotframeworkplugin.psi.util.PerformanceEntity;
 import com.intellij.openapi.project.Project;
 import com.jetbrains.python.psi.PyClass;
-import com.github.nghiatm.robotframeworkplugin.psi.util.PerformanceEntity;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Collection;
@@ -47,6 +47,12 @@ public class RobotPythonClass extends RobotPythonWrapper implements KeywordFile,
         addDefinedVariables(this.pythonClass, results);
         debug.complete();
         return results;
+    }
+
+    @NotNull
+    @Override
+    public Collection<DefinedVariable> getOwnDefinedVariables() {
+        return getDefinedVariables();
     }
 
     @NotNull

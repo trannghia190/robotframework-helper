@@ -3,12 +3,18 @@
 # Changelog
 
 ## [Unreleased]
-
++ Support IF ELSE, FOR
 + Refactor variable, keyword
 + Run keyword by list
-+ Show report result
 
-## [0.0.1-5]
+## [0.0.3-1]
+### Added
+- add option to control whether you do findChildrenClass.
+### Fixed
+- not regard ${123} ${-123} as variable
+- solve Project Disposed exception when switch between projects
+
+## [0.0.2-1]
 ### Added
 - Run using Robot Runner Plugin (if enabled)
 - Add variable config 

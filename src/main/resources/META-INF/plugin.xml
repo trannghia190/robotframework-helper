@@ -10,19 +10,24 @@
     <change-notes>Initial release of the RobotFramework Support plugin.</change-notes>
 
     <depends>com.intellij.modules.python</depends>
-<!--    <depends>PythonCore</depends>-->
+    <!-- Ultimate -->
+    <!--suppress PluginXmlValidity -->
+    <depends optional="true">Pythonid</depends>
+    <!-- Community Edition -->
+    <!--suppress PluginXmlValidity -->
+    <depends optional="true">PythonCore</depends>
+
+
     <depends optional="true" >com.github.rey5137.robot-runner-plugin</depends>
 
 
     <extensions defaultExtensionNs="com.intellij">
 
-<!--        <fileEditorProvider-->
-<!--            implementation="com.github.rey5137.robotrunnerplugin.editors.RobotOutputFileEditorProvider"/>-->
-
         <projectConfigurable groupId="language"
                              instance="com.github.nghiatm.robotframeworkplugin.ide.config.RobotConfiguration"/>
         <projectService
                 serviceImplementation="com.github.nghiatm.robotframeworkplugin.ide.config.RobotOptionsProvider"/>
+        <projectService serviceImplementation="com.github.nghiatm.robotframeworkplugin.psi.RobotProjectData" />
 
         <fileTypeFactory implementation="com.github.nghiatm.robotframeworkplugin.psi.RobotFileTypeHandler"/>
         <colorSettingsPage implementation="com.github.nghiatm.robotframeworkplugin.ide.config.RobotColorsPage"/>

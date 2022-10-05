@@ -1,5 +1,7 @@
 package com.github.nghiatm.robotframeworkplugin.psi.ref;
 
+import com.github.nghiatm.robotframeworkplugin.ide.config.RobotOptionsProvider;
+import com.github.nghiatm.robotframeworkplugin.psi.dto.ImportType;
 import com.github.nghiatm.robotframeworkplugin.psi.element.Argument;
 import com.github.nghiatm.robotframeworkplugin.psi.element.DefinedKeyword;
 import com.github.nghiatm.robotframeworkplugin.psi.element.DefinedVariable;
@@ -9,17 +11,11 @@ import com.github.nghiatm.robotframeworkplugin.psi.element.KeywordInvokable;
 import com.github.nghiatm.robotframeworkplugin.psi.element.KeywordStatement;
 import com.github.nghiatm.robotframeworkplugin.psi.element.RobotFile;
 import com.github.nghiatm.robotframeworkplugin.psi.element.VariableDefinition;
-
-import com.github.nghiatm.robotframeworkplugin.psi.util.LogUtil;
-import com.github.nghiatm.robotframeworkplugin.psi.util.PerformanceEntity;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiReference;
-import com.github.nghiatm.robotframeworkplugin.ide.config.RobotOptionsProvider;
-
 import org.jetbrains.annotations.Nullable;
 
-import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
@@ -54,9 +50,11 @@ public class ResolverUtils {
         Set<KeywordFile> importFiles = robotFile.getImportedFiles(includeTransitive).stream().collect(Collectors.toSet());
 //        LogUtil.debug("Find ["+keywordText+"] in imported files: " + importFilesSet, "ResolverUtils", "resolveKeywordFromFile", file.getProject());
         for (KeywordFile imported : importFiles) {
-            for (DefinedKeyword keyword : imported.getDefinedKeywords()) {
-                if (keyword.matches(keywordText)) {
-                    return keyword.reference();
+            if (imported.getImportType() == ImportType.LIBRARY || imported.getImportType() == ImportType.RESOURCE) {
+                for (DefinedKeyword keyword : imported.getDefinedKeywords()) {
+                    if (keyword.matches(keywordText)) {
+                        return keyword.reference();
+                    }
                 }
             }
         }
@@ -78,14 +76,16 @@ public class ResolverUtils {
                 return variable.reference();
             }
         }
-        boolean includeTransitive = RobotOptionsProvider.getInstance(file.getProject()).allowTransitiveImports();
-        for (KeywordFile imported : robotFile.getImportedFiles(includeTransitive)) {
-            for (DefinedVariable variable : imported.getDefinedVariables()) {
-                if (variable.matches(variableText)) {
-                    return variable.reference();
-                }
-            }
-        }
+        // ROBOTFRAMEWORK only import variable from Variable and Resource
+        // following code done in RobotFileImpl.getDefinedVariables()
+//        boolean includeTransitive = RobotOptionsProvider.getInstance(file.getProject()).allowTransitiveImports();
+//        for (KeywordFile imported : robotFile.getImportedFiles(includeTransitive)) {
+//            for (DefinedVariable variable : imported.getDefinedVariables()) {
+//                if (variable.matches(variableText)) {
+//                    return variable.reference();
+//                }
+//            }
+//        }
         // TODO: __init__ files...
         return null;
     }

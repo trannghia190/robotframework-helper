@@ -29,6 +29,7 @@ public class RobotOptionsProvider implements PersistentStateComponent<RobotOptio
         public boolean debug = false;
         public boolean capitalizeKeywords = true;
         public boolean inlineVariableSearch = false;
+        public boolean searchChildKeywords = false;
         public Map<String, String> variables = new HashMap<>();
 
     }
@@ -53,6 +54,7 @@ public class RobotOptionsProvider implements PersistentStateComponent<RobotOptio
         this.state.capitalizeKeywords = state.capitalizeKeywords;
         this.state.inlineVariableSearch = state.inlineVariableSearch;
         this.state.variables = state.variables;
+        this.state.searchChildKeywords = state.searchChildKeywords;
     }
 
     public void setVariables(Map<String, String> variables){
@@ -64,6 +66,14 @@ public class RobotOptionsProvider implements PersistentStateComponent<RobotOptio
             String key = variables[i][0];
             this.state.variables.put(key, variables[i][1]);
         }
+    }
+
+    public boolean searchChildKeywords() {
+        return this.state.searchChildKeywords;
+    }
+
+    public void setSearchChildKeywords(boolean searchChildKeywords) {
+        this.state.searchChildKeywords = searchChildKeywords;
     }
 
     public Map<String, String> getVariables(){

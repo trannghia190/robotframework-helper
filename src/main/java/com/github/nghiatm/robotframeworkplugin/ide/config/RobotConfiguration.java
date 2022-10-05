@@ -21,6 +21,8 @@ import java.util.Map;
  */
 public class RobotConfiguration implements SearchableConfigurable, Configurable.NoScroll {
 
+    private RobotOptionsProvider provider;
+
     private JPanel panel;
     private JCheckBox enableDebug;
     private JCheckBox allowTransitiveImports;
@@ -30,6 +32,11 @@ public class RobotConfiguration implements SearchableConfigurable, Configurable.
     private JTable variables_table;
     private JTabbedPane tabbedPane1;
     private JButton addVariableBtn;
+    private JCheckBox searchChildKeywords;
+
+    public RobotConfiguration() {
+        this.provider = getOptionProvider();
+    }
 
     @Nullable
     private RobotOptionsProvider getOptionProvider() {
@@ -81,14 +88,14 @@ public class RobotConfiguration implements SearchableConfigurable, Configurable.
 
     @Override
     public boolean isModified() {
-        RobotOptionsProvider provider = getOptionProvider();
         if (provider != null) {
             return provider.isDebug() != this.enableDebug.isSelected() ||
                     provider.allowTransitiveImports() != this.allowTransitiveImports.isSelected() ||
                     provider.allowGlobalVariables() != this.allowGlobalVariables.isSelected() ||
                     provider.capitalizeKeywords() != this.capitalizeKeywords.isSelected() ||
                     provider.inlineVariableSearch() != this.inlineVariableSearch.isSelected()||
-                    provider.getVariables().size() != this.variables_table.getRowCount() || isVariablesChange(provider.getVariables(), this.variables_table.getModel())
+                    provider.getVariables().size() != this.variables_table.getRowCount() || isVariablesChange(provider.getVariables(), this.variables_table.getModel()) ||
+                    provider.searchChildKeywords() != this.searchChildKeywords.isSelected()
                     ;
         } else {
             return false;
@@ -116,13 +123,13 @@ public class RobotConfiguration implements SearchableConfigurable, Configurable.
 
     @Override
     public void apply() throws ConfigurationException {
-        RobotOptionsProvider provider = getOptionProvider();
         if (provider != null) {
             provider.setDebug(this.enableDebug.isSelected());
             provider.setTransitiveImports(this.allowTransitiveImports.isSelected());
             provider.setGlobalVariables(this.allowGlobalVariables.isSelected());
             provider.setCapitalizeKeywords(this.capitalizeKeywords.isSelected());
             provider.setInlineVariableSearch(this.inlineVariableSearch.isSelected());
+            provider.setSearchChildKeywords(this.searchChildKeywords.isSelected());
 
             int rowCount = this.variables_table.getRowCount();
             TableModel tableModel = this.variables_table.getModel();
@@ -139,13 +146,14 @@ public class RobotConfiguration implements SearchableConfigurable, Configurable.
 
     @Override
     public void reset() {
-        RobotOptionsProvider provider = getOptionProvider();
         if (provider != null) {
             this.enableDebug.setSelected(provider.isDebug());
             this.allowTransitiveImports.setSelected(provider.allowTransitiveImports());
             this.allowGlobalVariables.setSelected(provider.allowGlobalVariables());
             this.capitalizeKeywords.setSelected(provider.capitalizeKeywords());
             this.inlineVariableSearch.setSelected(provider.inlineVariableSearch());
+            this.searchChildKeywords.setSelected(provider.searchChildKeywords());
+
             DefaultTableModel defaultTableModel = new DefaultTableModel();
             defaultTableModel.addColumn("Key");
             defaultTableModel.addColumn("Value");

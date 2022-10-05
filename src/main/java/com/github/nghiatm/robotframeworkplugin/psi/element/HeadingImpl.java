@@ -1,5 +1,6 @@
 package com.github.nghiatm.robotframeworkplugin.psi.element;
 
+import com.github.nghiatm.robotframeworkplugin.ide.config.RobotOptionsProvider;
 import com.github.nghiatm.robotframeworkplugin.ide.icons.RobotIcons;
 import com.github.nghiatm.robotframeworkplugin.psi.dto.ImportType;
 import com.github.nghiatm.robotframeworkplugin.psi.dto.VariableDto;
@@ -7,6 +8,7 @@ import com.github.nghiatm.robotframeworkplugin.psi.ref.PythonResolver;
 import com.github.nghiatm.robotframeworkplugin.psi.ref.RobotPythonClass;
 import com.github.nghiatm.robotframeworkplugin.psi.ref.RobotPythonFile;
 import com.github.nghiatm.robotframeworkplugin.psi.util.PerformanceCollector;
+import com.github.nghiatm.robotframeworkplugin.psi.util.ReservedVariable;
 import com.intellij.lang.ASTNode;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
@@ -15,15 +17,20 @@ import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.util.containers.MultiMap;
 import com.jetbrains.python.psi.PyClass;
 import com.jetbrains.python.psi.PyFile;
-import com.github.nghiatm.robotframeworkplugin.psi.util.ReservedVariable;
+import com.jetbrains.python.psi.PyFunction;
+import com.jetbrains.python.psi.stubs.PyFunctionNameIndex;
+import com.jetbrains.python.psi.stubs.PyModuleNameIndex;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import javax.swing.*;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
+import java.util.List;
 
 /**
  * @author Stephen Abrams
@@ -63,7 +70,7 @@ public class HeadingImpl extends RobotPsiElementBase implements Heading {
     public boolean containsTestCases() {
         // TODO: better OO
         String text = getPresentableText();
-        return text.startsWith("*** Test Case");
+        return text.matches("^\\*\\*\\* (Test Case|Task).*");
     }
 
     @Override
@@ -131,12 +138,12 @@ public class HeadingImpl extends RobotPsiElementBase implements Heading {
                     results.add((DefinedVariable) child);
                 }
             }
-        } else if (containsImports()) {
-            for (KeywordFile imported : getImportedFiles()) {
-                if (imported.getImportType() == ImportType.VARIABLES) {
-                    results.addAll(imported.getDefinedVariables());
-                }
-            }
+//        } else if (containsImports()) {
+//            for (KeywordFile imported : getImportedFiles()) {
+//                if (imported.getImportType() == ImportType.VARIABLES) {
+//                    results.addAll(imported.getDefinedVariables());
+//                }
+//            }
         }
         return results;
     }
@@ -150,8 +157,14 @@ public class HeadingImpl extends RobotPsiElementBase implements Heading {
         if (BUILT_IN_VARIABLES == null) {
             Collection<DefinedVariable> results = new LinkedHashSet<DefinedVariable>();
 
+            PsiElement tmp = null;
+            // optimized here: all variable.getVariable(getProject()) return same object,
+            // so now only call variable.getVariable(getProject()) only once
+            PsiElement pythonVariable = null;
             for (ReservedVariable variable : ReservedVariable.values()) {
-                PsiElement pythonVariable = variable.getVariable(getProject());
+                if (pythonVariable == null) {
+                    pythonVariable = variable.getVariable(getProject());
+                }
                 if (pythonVariable != null) {
                     // already formatted ${X}
                     results.add(new VariableDto(pythonVariable, variable.getVariable(), variable.getScope()));
@@ -385,7 +398,89 @@ public class HeadingImpl extends RobotPsiElementBase implements Heading {
                 }
             }
         }
+        if (RobotOptionsProvider.getInstance(getProject()).searchChildKeywords()) {
+            findChildrenClass(files, "keywords");
+            // forcePatch(files);
+        }
         return files;
+    }
+
+    /**
+     * search sibling library by keywords
+     * patch for SeleniumLibrary dynamic keywords
+     * support all libraries that contain "keywords" package.
+     *
+     * @param files       all pyClass
+     * @param libraryName default search is keywords.
+     */
+    void findChildrenClass(Collection<KeywordFile> files, String libraryName) {
+        Collection<PyFile> fileList = PyModuleNameIndex.find(libraryName, getProject(), true);
+        /* TODO: judge whether the PyFile is in subdirectory of a RobotPythonClass need import(in files)
+           if no, don't import this library
+           pyFile.getParent().getParent() ==
+           RobotPythonClass.pythonClass.getContainingFile().getVirtualFile().getParent() ?
+         */
+        List<PsiFile> allFiles = new ArrayList<PsiFile>();
+        for (PyFile pyFile : fileList) {
+            if (pyFile.getParent() != null) {
+                boolean toBeAdded = false;
+                if (pyFile.getParent().getParent() != null) {
+                    String name = pyFile.getParent().getParent().getName();
+                    for (KeywordFile file: files) {
+                        if (file instanceof RobotPythonClass) {
+                            if (((RobotPythonClass) file).getDebugFileName().equals(name)) {
+                                toBeAdded = true;
+                                break;
+                            }
+                        }
+                    }
+                }
+                if (toBeAdded) {
+                    allFiles.addAll(Arrays.asList(pyFile.getParent().getFiles()));
+                }
+            }
+        }
+        for (PsiFile psiFile : allFiles) {
+            // this is static library ,do not need to gen
+//            if (psiFile.getNextSibling() instanceof RobotFileImpl) {
+            if (psiFile instanceof RobotFileImpl) {
+                continue;
+            }
+            PsiElement[] all = psiFile.getChildren();
+            for (PsiElement psiElement : all) {
+                if (psiElement instanceof PyClass) {
+                    files.add(new RobotPythonClass(((PyClass) psiElement).getName(), (PyClass) psiElement, ImportType.LIBRARY));
+                }
+            }
+        }
+    }
+
+    public void forcePatch(Collection files) {
+        //Force Patch by Selenium
+        String[] sourcelist = {
+                "open_browser",
+                "get_cookies",
+                "input_text_into_prompt",
+                "get_webelement",
+                "submit_form",
+                "select_frame",
+                "execute_javascript",
+                "register_keyword_to_run_on_failure",
+                "set_screenshot_directory",
+                "get_list_items",
+                "get_table_cell",
+                "wait_for_condition",
+                "active_drivers",
+                "create_driver",
+                "select_window"
+        };
+        for (String str : sourcelist) {
+            Collection<PyFunction> funcs = PyFunctionNameIndex.find(str, getProject());
+            for (PyFunction pyfunc : funcs) {
+                PyClass cs = pyfunc.getContainingClass();
+                files.add(new RobotPythonClass(cs.getName(), cs, ImportType.LIBRARY));
+            }
+        }
     }
 
     /**
