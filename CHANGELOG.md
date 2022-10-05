@@ -10,9 +10,16 @@
 ## [0.0.3-1]
 ### Added
 - add option to control whether you do findChildrenClass.
+- add option to control when expand 2 spaces to 4 spaces when type
+### Changed
+- space expand will be invoked for robot file only
+- improve the lexical analyzer behaviour in variable table when type ${
+- enable resolve variable which using extended variable syntax
 ### Fixed
 - not regard ${123} ${-123} as variable
 - solve Project Disposed exception when switch between projects
+- fix bug of Library WITH NAME
+- resolve exception if variable text is "${}"
 
 ## [0.0.2-1]
 ### Added

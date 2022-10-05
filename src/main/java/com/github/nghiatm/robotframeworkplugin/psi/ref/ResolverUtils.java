@@ -19,6 +19,8 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
@@ -26,6 +28,9 @@ import java.util.stream.Collectors;
  * @since 2014-06-16
  */
 public class ResolverUtils {
+
+    private static final Pattern VARIABLE_BASENAME = Pattern.compile("([\\$\\@\\%\\&]\\{[a-zA-Z0-9 _]+)[^a-zA-Z0-9 _}].*");
+
 
     private ResolverUtils() {
     }
@@ -76,6 +81,16 @@ public class ResolverUtils {
                 return variable.reference();
             }
         }
+        Matcher m = VARIABLE_BASENAME.matcher(variableText);
+        if (m.matches()) {
+            String baseName = m.group(1) + "}";
+            for (DefinedVariable variable : robotFile.getDefinedVariables()) {
+                if (variable.matches(baseName)) {
+                    return variable.reference();
+                }
+            }
+        }
+
         // ROBOTFRAMEWORK only import variable from Variable and Resource
         // following code done in RobotFileImpl.getDefinedVariables()
 //        boolean includeTransitive = RobotOptionsProvider.getInstance(file.getProject()).allowTransitiveImports();
