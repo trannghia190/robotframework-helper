@@ -8,6 +8,7 @@ import com.github.nghiatm.robotframeworkplugin.psi.ref.RobotPythonClass;
 import com.github.nghiatm.robotframeworkplugin.psi.ref.RobotPythonFile;
 import com.github.nghiatm.robotframeworkplugin.psi.util.PerformanceCollector;
 import com.intellij.lang.ASTNode;
+import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiReference;
@@ -22,13 +23,10 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import javax.swing.*;
-import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
-import java.util.List;
 
 /**
  * @author Stephen Abrams
@@ -144,6 +142,8 @@ public class HeadingImpl extends RobotPsiElementBase implements Heading {
                 }
             }
         }
+        // now only collect its own defined variable
+        // all variable defined in imported files is processed in RobotFileImpl.java
         return results;
     }
 
@@ -340,7 +340,6 @@ public class HeadingImpl extends RobotPsiElementBase implements Heading {
     @NotNull
     private Collection<KeywordFile> collectImportFiles() {
         Collection<KeywordFile> files = new LinkedHashSet<KeywordFile>();
-        addBuiltInImports(files);
         if (containsImports()) {
             Collection<Import> imports = PsiTreeUtil.findChildrenOfType(this, Import.class);
             for (Import imp : imports) {
@@ -355,12 +354,14 @@ public class HeadingImpl extends RobotPsiElementBase implements Heading {
                         PsiElement resolved = resolveImport(argument);
                         PyClass resolution = PythonResolver.castClass(resolved);
                         if (resolution != null) {
-                            files.add(new RobotPythonClass(getNamespace(imp, argument), resolution,
+                            String originalNamespace = getOriginalNamespace(argument, resolution);
+                            files.add(new RobotPythonClass(getNamespace(imp, originalNamespace), originalNamespace, resolution,
                                     ImportType.getType(imp.getPresentableText())));
                         }
                         PyFile file = PythonResolver.castFile(resolved);
                         if (file != null) {
-                            files.add(new RobotPythonFile(getNamespace(imp, argument), file,
+                            String originalNamespace = getOriginalNamespace(argument, file);
+                            files.add(new RobotPythonFile(getNamespace(imp, originalNamespace), originalNamespace, file,
                                     ImportType.getType(imp.getPresentableText())));
                         }
                     }
@@ -389,7 +390,8 @@ public class HeadingImpl extends RobotPsiElementBase implements Heading {
            pyFile.getParent().getParent() ==
            RobotPythonClass.pythonClass.getContainingFile().getVirtualFile().getParent() ?
          */
-        List<PsiFile> allFiles = new ArrayList<PsiFile>();
+
+        String withName = "";
         for (PyFile pyFile : fileList) {
             if (pyFile.getParent() != null) {
                 boolean toBeAdded = false;
@@ -397,7 +399,8 @@ public class HeadingImpl extends RobotPsiElementBase implements Heading {
                     String name = pyFile.getParent().getParent().getName();
                     for (KeywordFile file: files) {
                         if (file instanceof RobotPythonClass) {
-                            if (((RobotPythonClass) file).getDebugFileName().equals(name)) {
+                            if (((RobotPythonClass) file).getOriginalLibrary().equals(name)) {
+                                withName = ((RobotPythonClass) file).getLibrary();
                                 toBeAdded = true;
                                 break;
                             }
@@ -405,26 +408,25 @@ public class HeadingImpl extends RobotPsiElementBase implements Heading {
                     }
                 }
                 if (toBeAdded) {
-                    allFiles.addAll(Arrays.asList(pyFile.getParent().getFiles()));
-                }
-            }
-        }
-        for (PsiFile psiFile : allFiles) {
-            // this is static library ,do not need to gen
-//            if (psiFile.getNextSibling() instanceof RobotFileImpl) {
-            if (psiFile instanceof RobotFileImpl) {
-                continue;
-            }
-            PsiElement[] all = psiFile.getChildren();
-            for (PsiElement psiElement : all) {
-                if (psiElement instanceof PyClass) {
-                    files.add(new RobotPythonClass(((PyClass) psiElement).getName(), (PyClass) psiElement, ImportType.LIBRARY));
+                    for (PsiFile psiFile : pyFile.getParent().getFiles()) {
+                        // this is static library ,do not need to gen
+                        //if (psiFile.getNextSibling() instanceof RobotFileImpl) {
+                        if (psiFile instanceof RobotFileImpl) {
+                            continue;
+                        }
+                        PsiElement[] all = psiFile.getChildren();
+                        for (PsiElement psiElement : all) {
+                            if (psiElement instanceof PyClass) {
+                                files.add(new RobotPythonClass(withName, ((PyClass) psiElement).getName(), (PyClass) psiElement, ImportType.LIBRARY));
+                            }
+                        }
+                    }
                 }
             }
         }
     }
 
-    public void forcePatch(Collection files) {
+    public void forcePatch(Collection files, String originalNamespace) {
         //Force Patch by Selenium
         String[] sourcelist = {
                 "open_browser",
@@ -447,7 +449,7 @@ public class HeadingImpl extends RobotPsiElementBase implements Heading {
             Collection<PyFunction> funcs = PyFunctionNameIndex.find(str, getProject());
             for (PyFunction pyfunc : funcs) {
                 PyClass cs = pyfunc.getContainingClass();
-                files.add(new RobotPythonClass(cs.getName(), cs, ImportType.LIBRARY));
+                files.add(new RobotPythonClass(cs.getName(), originalNamespace, cs, ImportType.LIBRARY));
             }
         }
     }
@@ -456,10 +458,10 @@ public class HeadingImpl extends RobotPsiElementBase implements Heading {
      * Gets the namespace of the current import.  This looks for the 'WITH NAME' tag else returns the first argument.
      *
      * @param imp     the import statement to get the namespace of.
-     * @param library the first argument; aka the default namespace
+     * @param originalNameSpace     the namespace from module or classname; aka the default namespace
      * @return the namespace of the import.
      */
-    private String getNamespace(Import imp, Argument library) {
+    private String getNamespace(Import imp, String originalNameSpace) {
         Argument[] args = PsiTreeUtil.getChildrenOfType(imp, Argument.class);
         int index = -1;
         if (args != null) {
@@ -471,18 +473,27 @@ public class HeadingImpl extends RobotPsiElementBase implements Heading {
                 }
             }
         }
-        String results = library.getPresentableText();
+        String results = originalNameSpace;
         if (index > 0 && index + 1 < args.length) {
             results = args[index + 1].getPresentableText();
         }
         return results;
     }
 
-    private void addBuiltInImports(@NotNull Collection<KeywordFile> files) {
-        PyClass builtIn = PythonResolver.findClass(ROBOT_BUILT_IN, getProject());
-        if (builtIn != null) {
-            files.add(new RobotPythonClass(ROBOT_BUILT_IN, builtIn, ImportType.LIBRARY));
+    private String getOriginalNamespace(Argument library, PsiElement resolved) {
+        String results = library.getPresentableText();
+        if (resolved instanceof PyClass) {
+            results = ((PyClass) resolved).getName();
+        } else if (resolved instanceof PyFile) {
+            VirtualFile virtualFile = ((PyFile) resolved).getVirtualFile();
+            String fileName = virtualFile.getName();
+            if (fileName.equals("__init__.py")) {
+                results = virtualFile.getParent().getName();
+            } else {
+                results = fileName.replaceAll("\\.py$", "");
+            }
         }
+        return results;
     }
 
     @Nullable

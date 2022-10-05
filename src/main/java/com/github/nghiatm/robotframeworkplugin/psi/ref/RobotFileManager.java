@@ -107,10 +107,19 @@ public class RobotFileManager {
             return result;
         }
 
-        String mod = library.replace(".py", "").replaceAll("\\.", "\\/");
+        // only chop .py at the end
+        String mod = library.replaceAll("\\.py$", "");
+        // if mod contain "/", then "." is most probably part of pathname, not to be replaced with "/"
+        if (! mod.contains("/"))
+            mod = mod.replaceAll("\\.", "\\/");
+
         while (mod.contains("//")) {
             mod = mod.replace("//", "/");
         }
+        if (mod.endsWith("/")) {
+            mod += "__init__.py";
+        }
+
         String[] file = getFilename(mod, ".py");
         // search project scope
         debug(library, "Attempting project search (python)", project);
