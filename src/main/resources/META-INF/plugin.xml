@@ -30,7 +30,17 @@
         <projectService serviceImplementation="com.github.nghiatm.robotframeworkplugin.psi.RobotProjectData" />
         <typedHandler implementation="com.github.nghiatm.robotframeworkplugin.ide.RobotTypedHandlerDelegate"/>
 
-        <fileTypeFactory implementation="com.github.nghiatm.robotframeworkplugin.psi.RobotFileTypeHandler"/>
+<!--        <fileTypeFactory implementation="com.github.nghiatm.robotframeworkplugin.psi.RobotFileTypeHandler"/>-->
+        <fileType name="Robot Feature"
+                  implementationClass="com.github.nghiatm.robotframeworkplugin.psi.RobotFeatureFileType"
+                  fieldName="INSTANCE"
+                  language="Robot"
+                  extensions="robot"/>
+        <fileType name="Robot Resource"
+                  implementationClass="com.github.nghiatm.robotframeworkplugin.psi.RobotResourceFileType"
+                  fieldName="INSTANCE"
+                  language="Robot"
+                  extensions="resource"/>
         <colorSettingsPage implementation="com.github.nghiatm.robotframeworkplugin.ide.config.RobotColorsPage"/>
 
         <!-- IDE Hooks -->

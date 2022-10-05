@@ -39,7 +39,8 @@ public class RobotOptionsProvider implements PersistentStateComponent<RobotOptio
         public boolean inlineVariableSearch = false;
         public boolean searchChildKeywords = true;
         public boolean expandSuperSpaces = true;
-        public Map<String, String> variables = new HashMap<>();
+        public Map<String, String> execVariables = new HashMap<>();
+        public Map<String, String> replacementVariables = new HashMap<>();
 
     }
 
@@ -62,7 +63,8 @@ public class RobotOptionsProvider implements PersistentStateComponent<RobotOptio
         this.state.globalVariables = state.globalVariables;
         this.state.capitalizeKeywords = state.capitalizeKeywords;
         this.state.inlineVariableSearch = state.inlineVariableSearch;
-        this.state.variables = state.variables;
+        this.state.execVariables = state.execVariables;
+        this.state.replacementVariables = state.replacementVariables;
         this.state.searchChildKeywords = state.searchChildKeywords;
         this.state.expandSuperSpaces = state.expandSuperSpaces;
     }
@@ -75,15 +77,27 @@ public class RobotOptionsProvider implements PersistentStateComponent<RobotOptio
         return this.state.expandSuperSpaces;
     }
 
-    public void setVariables(Map<String, String> variables){
-        this.state.variables = variables;
+    public void setReplacementVariables(Map<String, String> variables){
+        this.state.replacementVariables = variables;
     }
 
-    public void setVariables(String[][] variables){
+    public Map<String, String> getReplacementVariables(){
+        return this.state.replacementVariables;
+    }
+
+    public void setExecVariables(Map<String, String> variables){
+        this.state.execVariables = variables;
+    }
+
+    public void setExecVariables(String[][] variables){
         for(int i=0; i< variables.length; i++){
             String key = variables[i][0];
-            this.state.variables.put(key, variables[i][1]);
+            this.state.execVariables.put(key, variables[i][1]);
         }
+    }
+
+    public Map<String, String> getExecVariables(){
+        return this.state.execVariables;
     }
 
     public boolean searchChildKeywords() {
@@ -92,10 +106,6 @@ public class RobotOptionsProvider implements PersistentStateComponent<RobotOptio
 
     public void setSearchChildKeywords(boolean searchChildKeywords) {
         this.state.searchChildKeywords = searchChildKeywords;
-    }
-
-    public Map<String, String> getVariables(){
-        return this.state.variables;
     }
 
     public boolean isDebug() {

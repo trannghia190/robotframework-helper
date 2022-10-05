@@ -3,7 +3,6 @@
 # Changelog
 
 ## [Unreleased]
-+ Support IF ELSE, FOR
 + Refactor variable, keyword
 + Run keyword by list
 
@@ -11,6 +10,7 @@
 ### Added
 - add option to control whether you do findChildrenClass.
 - add option to control when expand 2 spaces to 4 spaces when type
+- add predefined variables configuration
 ### Changed
 - space expand will be invoked for robot file only
 - improve the lexical analyzer behaviour in variable table when type ${

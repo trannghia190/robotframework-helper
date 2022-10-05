@@ -30,7 +30,7 @@ import java.util.stream.Collectors;
 public class ResolverUtils {
 
     private static final Pattern VARIABLE_BASENAME = Pattern.compile("([\\$\\@\\%\\&]\\{[a-zA-Z0-9 _]+)[^a-zA-Z0-9 _}].*");
-
+    private static final Pattern IF_ELSE_PATTERN = Pattern.compile("IF|ELSE( IF)?");
 
     private ResolverUtils() {
     }
@@ -43,6 +43,8 @@ public class ResolverUtils {
             return null;
         } else if (!(file instanceof RobotFile)) {
             return null;
+        } else if (IF_ELSE_PATTERN.matcher(keywordText).matches()) {
+            keywordText = "Run Keyword If";
         }
         RobotFile robotFile = (RobotFile) file;
 //        LogUtil.debug("Find ["+keywordText+"] in same file", "ResolverUtils", "resolveKeywordFromFile", file.getProject());

@@ -29,11 +29,13 @@ public class RobotConfiguration implements SearchableConfigurable, Configurable.
     private JCheckBox allowGlobalVariables;
     private JCheckBox capitalizeKeywords;
     private JCheckBox inlineVariableSearch;
-    private JTable variables_table;
+    private JTable execVariablesTable;
     private JTabbedPane tabbedPane1;
     private JButton addVariableBtn;
     private JCheckBox searchChildKeywords;
     private JCheckBox expandSuperSpaces;
+    private JTable replacementVariables;
+    private JButton addReplacementVarBtn;
 
     public RobotConfiguration() {
         this.provider = getOptionProvider();
@@ -76,14 +78,11 @@ public class RobotConfiguration implements SearchableConfigurable, Configurable.
     @Nullable
     @Override
     public JComponent createComponent() {
-        DefaultTableModel defaultTableModel = new DefaultTableModel();
-        defaultTableModel.addColumn("Key");
-        defaultTableModel.addColumn("Value");
-        defaultTableModel.addRow(new String[]{"Test", "Test"});
-        this.variables_table.setModel(defaultTableModel);
-        this.variables_table.setEnabled(true);
+        this.execVariablesTable.setEnabled(true);
+        this.addVariableBtn.addActionListener(e -> ((DefaultTableModel) execVariablesTable.getModel()).addRow(new String[]{"",""}));
 
-        this.addVariableBtn.addActionListener(e -> ((DefaultTableModel)variables_table.getModel()).addRow(new String[]{"",""}));
+        this.replacementVariables.setEnabled(true);
+        this.addReplacementVarBtn.addActionListener(e -> ((DefaultTableModel)replacementVariables.getModel()).addRow(new String[]{"",""}));
         return this.panel;
     }
 
@@ -95,7 +94,8 @@ public class RobotConfiguration implements SearchableConfigurable, Configurable.
                     provider.allowGlobalVariables() != this.allowGlobalVariables.isSelected() ||
                     provider.capitalizeKeywords() != this.capitalizeKeywords.isSelected() ||
                     provider.inlineVariableSearch() != this.inlineVariableSearch.isSelected()||
-                    provider.getVariables().size() != this.variables_table.getRowCount() || isVariablesChange(provider.getVariables(), this.variables_table.getModel()) ||
+                    provider.getExecVariables().size() != this.execVariablesTable.getRowCount() || isVariablesChange(provider.getExecVariables(), this.execVariablesTable.getModel()) ||
+                    provider.getReplacementVariables().size() != this.replacementVariables.getRowCount() || isVariablesChange(provider.getReplacementVariables(), this.replacementVariables.getModel()) ||
                     provider.searchChildKeywords() != this.searchChildKeywords.isSelected() ||
                     provider.expandSuperSpaces() != this.expandSuperSpaces.isSelected()
                     ;
@@ -133,17 +133,23 @@ public class RobotConfiguration implements SearchableConfigurable, Configurable.
             provider.setInlineVariableSearch(this.inlineVariableSearch.isSelected());
             provider.setSearchChildKeywords(this.searchChildKeywords.isSelected());
 
-            int rowCount = this.variables_table.getRowCount();
-            TableModel tableModel = this.variables_table.getModel();
-            Map<String, String> variables = new HashMap<>();
-            for(int i=0; i<rowCount;i++) {
-                String key = (String) tableModel.getValueAt(i, 0);
-                String value = (String) tableModel.getValueAt(i, 1);
-                if(key!= null && value!= null && key.trim().length()>0 && value.trim().length()>0)
-                    variables.put(key,  value);
-            }
-            provider.setVariables(variables);
+            provider.setExecVariables(getMapDataFromTable(this.execVariablesTable));
+            provider.setReplacementVariables(getMapDataFromTable(this.replacementVariables));
         }
+    }
+
+    @NotNull
+    private Map<String, String> getMapDataFromTable(JTable table) {
+        int rowCount = table.getRowCount();
+        TableModel tableModel = table.getModel();
+        Map<String, String> variables = new HashMap<>();
+        for(int i=0; i<rowCount;i++) {
+            String key = (String) tableModel.getValueAt(i, 0);
+            String value = (String) tableModel.getValueAt(i, 1);
+            if(key!= null && value!= null && key.trim().length()>0 && value.trim().length()>0)
+                variables.put(key,  value);
+        }
+        return variables;
     }
 
     @Override
@@ -157,16 +163,22 @@ public class RobotConfiguration implements SearchableConfigurable, Configurable.
             this.searchChildKeywords.setSelected(provider.searchChildKeywords());
             this.expandSuperSpaces.setSelected(provider.expandSuperSpaces());
 
-            DefaultTableModel defaultTableModel = new DefaultTableModel();
-            defaultTableModel.addColumn("Key");
-            defaultTableModel.addColumn("Value");
-            for(Map.Entry<String, String> entry: provider.getVariables().entrySet()){
-                String[] rowData = {entry.getKey(), entry.getValue()};
-                defaultTableModel.addRow(rowData);
-            }
-            this.variables_table.setModel(defaultTableModel);
+            this.execVariablesTable.setModel(createKVModelFromMap(provider.getExecVariables()));
+            this.replacementVariables.setModel(createKVModelFromMap(provider.getReplacementVariables()));
 
         }
+    }
+
+    @NotNull
+    private DefaultTableModel createKVModelFromMap(Map<String, String> map) {
+        DefaultTableModel defaultTableModel = new DefaultTableModel();
+        defaultTableModel.addColumn("Key");
+        defaultTableModel.addColumn("Value");
+        for(Map.Entry<String, String> entry: map.entrySet()){
+            String[] rowData = {entry.getKey(), entry.getValue()};
+            defaultTableModel.addRow(rowData);
+        }
+        return defaultTableModel;
     }
 
     @Override

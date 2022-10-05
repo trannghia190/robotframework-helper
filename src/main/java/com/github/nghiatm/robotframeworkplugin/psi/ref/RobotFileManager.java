@@ -19,6 +19,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * This handles finding Robot files or python classes/files.
@@ -53,7 +54,7 @@ public class RobotFileManager {
         if (resource == null) {
             return null;
         }
-
+        resource = replacePredefinedVariables(resource, project);
         String[] file = getFilename(resource, "");
         String path = file[0];
             if(!path.contains("/")){
@@ -87,18 +88,21 @@ public class RobotFileManager {
         return result;
     }
 
+    private static String replacePredefinedVariables(String target, Project project){
+        for (Map.Entry<String, String> entry : RobotOptionsProvider.getInstance(project).getReplacementVariables().entrySet()) {
+            target = target.replaceAll("([$@%&]\\{"+entry.getKey()+"+)}", entry.getValue());
+        }
+        return target;
+    }
+
     @Nullable
     public static PsiElement findPython(@Nullable String library, @NotNull Project project,
                                         @NotNull PsiElement originalElement) {
         LogUtil.debug("Start findPython: "+ library, "RobotFileManager", "findPython", project);
-        //TODO get from variable
-        if(library!=null && library.contains("${env}")){
-            library= library.replace("${env}", "local");
-        }
-
         if (library == null) {
             return null;
         }
+        library = replacePredefinedVariables(library, project);
         PsiElement result = getFromCache(library, project);
         if (result != null) {
             LogUtil.debug("Found from cached: "+ result, "RobotFileManager", "findPython", project);
