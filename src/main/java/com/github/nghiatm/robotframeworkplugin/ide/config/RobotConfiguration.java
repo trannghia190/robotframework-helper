@@ -97,7 +97,7 @@ public class RobotConfiguration implements SearchableConfigurable, Configurable.
                     provider.inlineVariableSearch() != this.inlineVariableSearch.isSelected()||
                     provider.getVariables().size() != this.variables_table.getRowCount() || isVariablesChange(provider.getVariables(), this.variables_table.getModel()) ||
                     provider.searchChildKeywords() != this.searchChildKeywords.isSelected() ||
-                    provider.getExpandSuperSpaces() != this.expandSuperSpaces.isSelected()
+                    provider.expandSuperSpaces() != this.expandSuperSpaces.isSelected()
                     ;
         } else {
             return false;
@@ -155,7 +155,7 @@ public class RobotConfiguration implements SearchableConfigurable, Configurable.
             this.capitalizeKeywords.setSelected(provider.capitalizeKeywords());
             this.inlineVariableSearch.setSelected(provider.inlineVariableSearch());
             this.searchChildKeywords.setSelected(provider.searchChildKeywords());
-            this.expandSuperSpaces.setSelected(provider.getExpandSuperSpaces());
+            this.expandSuperSpaces.setSelected(provider.expandSuperSpaces());
 
             DefaultTableModel defaultTableModel = new DefaultTableModel();
             defaultTableModel.addColumn("Key");

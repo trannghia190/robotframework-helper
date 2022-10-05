@@ -71,7 +71,7 @@ public class RobotOptionsProvider implements PersistentStateComponent<RobotOptio
         this.state.expandSuperSpaces = expandSuperSpaces;
     }
 
-    public boolean getExpandSuperSpaces(){
+    public boolean expandSuperSpaces(){
         return this.state.expandSuperSpaces;
     }
 

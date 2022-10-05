@@ -1,6 +1,7 @@
 package com.github.nghiatm.robotframeworkplugin.ide;
 
 import com.github.nghiatm.robotframeworkplugin.ide.config.RobotOptionsProvider;
+import com.github.nghiatm.robotframeworkplugin.psi.RobotLanguage;
 import com.intellij.codeInsight.editorActions.TypedHandlerDelegate;
 import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.openapi.editor.CaretModel;
@@ -23,7 +24,8 @@ public class RobotTypedHandlerDelegate extends TypedHandlerDelegate {
     @Override
     public TypedHandlerDelegate.Result charTyped(char c, @NotNull Project project, @NotNull Editor editor, @NotNull PsiFile file) {
         if (c == ' ') {
-            if (! RobotOptionsProvider.getInstance(project).getExpandSuperSpaces())
+            if (file.getLanguage() != RobotLanguage.INSTANCE || ! RobotOptionsProvider.getInstance(project).expandSuperSpaces())
+
                 return Result.CONTINUE;
 
             Document document = editor.getDocument();
@@ -50,7 +52,7 @@ public class RobotTypedHandlerDelegate extends TypedHandlerDelegate {
             Runnable runnable = () -> document.insertString(offset, toAdd);
             WriteCommandAction.runWriteCommandAction(project, runnable);
             caretModel.moveToOffset(offset + lenToAdd + spaceAfter);
-            return Result.CONTINUE;
+            return Result.STOP;
         }
         return Result.CONTINUE;
     }
