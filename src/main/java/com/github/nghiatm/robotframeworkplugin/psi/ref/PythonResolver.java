@@ -81,14 +81,14 @@ public class PythonResolver {
         String shortName = getShortName(name);
         Collection<PyClass> classes = safeFindClass(shortName, project);
         PyClass matchedByName = null;
-        debug(project, "Found classes for ["+name+"]["+shortName+"]: "+ classes);
-        for (PyClass pyClass : classes) {
-            debug(project, "Class name: "+ pyClass.getName());
-            debug(project, "Class qualified name: "+ pyClass.getQualifiedName());
-            if(pyClass.getClassAttributes().size()>0){
-                debug(project, "File name: "+pyClass.getClassAttributes().get(0).getContainingFile().getName());
-            }
-        }
+//        debug(project, "Found classes for ["+name+"]["+shortName+"]: "+ classes);
+//        for (PyClass pyClass : classes) {
+//            debug(project, "Class name: "+ pyClass.getName());
+//            debug(project, "Class qualified name: "+ pyClass.getQualifiedName());
+//            if(pyClass.getClassAttributes().size()>0){
+//                debug(project, "File name: "+pyClass.getClassAttributes().get(0).getContainingFile().getName());
+//            }
+//        }
         for (PyClass pyClass : classes) {
             String qName = pyClass.getQualifiedName();
             if (qName != null) {

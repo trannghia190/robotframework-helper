@@ -151,7 +151,6 @@ public class RobotCompletionContributor extends CompletionContributor {
                     }
                 });
         // This is the rule for adding included variable definitions
-        // TODO: include variables defined in the current statement
         extend(CompletionType.BASIC,
                 psiElement().inFile(psiElement(RobotFile.class)),
                 new CompletionProvider<CompletionParameters>() {
@@ -160,7 +159,7 @@ public class RobotCompletionContributor extends CompletionContributor {
                                                   @NotNull ProcessingContext context,
                                                   @NotNull CompletionResultSet result) {
                         PsiElement heading = getHeading(parameters.getOriginalPosition());
-                        if (isInTestCases(heading) || isInKeywords(heading) || isInSettings(heading)) {
+                        if (isInTestCases(heading) || isInKeywords(heading) ) {
                             addRobotVariables(result, parameters.getOriginalFile(), parameters.getOriginalPosition());
                         }
                     }
@@ -227,13 +226,13 @@ public class RobotCompletionContributor extends CompletionContributor {
         RobotFile robotFile = (RobotFile) file;
         addVariablesToResult(robotFile.getDefinedVariables(), result, position);
 
-//        boolean includeTransitive = RobotOptionsProvider.getInstance(file.getProject()).allowTransitiveImports();
-//        Collection<KeywordFile> importedFiles = robotFile.getImportedFiles(includeTransitive);
-//        for (KeywordFile f : importedFiles) {
-//            if (f.getImportType() == ImportType.VARIABLES) {
-//                addVariablesToResult(f.getDefinedVariables(), result, position);
-//            }
-//        }
+        boolean includeTransitive = RobotOptionsProvider.getInstance(file.getProject()).allowTransitiveImports();
+        Collection<KeywordFile> importedFiles = robotFile.getImportedFiles(includeTransitive);
+        for (KeywordFile f : importedFiles) {
+            if (f.getImportType() == ImportType.VARIABLES) {
+                addVariablesToResult(f.getDefinedVariables(), result, position);
+            }
+        }
     }
 
 //LookupElementBuilder.create(String): with one parameter, it is the target text, and also the lookup text

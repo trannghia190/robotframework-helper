@@ -25,7 +25,6 @@ public class RobotTypedHandlerDelegate extends TypedHandlerDelegate {
     public TypedHandlerDelegate.Result charTyped(char c, @NotNull Project project, @NotNull Editor editor, @NotNull PsiFile file) {
         if (c == ' ') {
             if (file.getLanguage() != RobotLanguage.INSTANCE || ! RobotOptionsProvider.getInstance(project).expandSuperSpaces())
-
                 return Result.CONTINUE;
 
             Document document = editor.getDocument();
