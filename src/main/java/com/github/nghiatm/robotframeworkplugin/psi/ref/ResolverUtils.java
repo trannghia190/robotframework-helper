@@ -31,6 +31,8 @@ public class ResolverUtils {
 
     private static final Pattern VARIABLE_BASENAME = Pattern.compile("([\\$\\@\\%\\&]\\{[a-zA-Z0-9 _]+)[^a-zA-Z0-9 _}].*");
     private static final Pattern IF_ELSE_PATTERN = Pattern.compile("IF|ELSE( IF)?");
+    private static final Pattern VARIABLE_IS_NUMBER = Pattern.compile("\\$\\{[-+]?[0-9.]+\\b.*");
+
 
     private ResolverUtils() {
     }
@@ -156,6 +158,11 @@ public class ResolverUtils {
                 }
             }
         }
+        if (VARIABLE_IS_NUMBER.matcher(variableText).matches()) {
+            // just return something, for number it don't need resolving
+            return parent;
+        }
+
         return null;
     }
 

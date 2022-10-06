@@ -133,7 +133,6 @@ public class HeadingImpl extends RobotPsiElementBase implements Heading {
     private Collection<DefinedVariable> collectVariables() {
         if (! containsVariables())
             return Collections.emptySet();
-
         Collection<DefinedVariable> results = new LinkedHashSet<DefinedVariable>();
         if (containsVariables()) {
             for (PsiElement child : getChildren()) {
@@ -146,7 +145,6 @@ public class HeadingImpl extends RobotPsiElementBase implements Heading {
         // all variable defined in imported files is processed in RobotFileImpl.java
         return results;
     }
-
 
     @NotNull
     @Override
@@ -339,31 +337,32 @@ public class HeadingImpl extends RobotPsiElementBase implements Heading {
 
     @NotNull
     private Collection<KeywordFile> collectImportFiles() {
+        if (! containsImports()) {
+            return Collections.emptySet();
+        }
         Collection<KeywordFile> files = new LinkedHashSet<KeywordFile>();
-        if (containsImports()) {
-            Collection<Import> imports = PsiTreeUtil.findChildrenOfType(this, Import.class);
-            for (Import imp : imports) {
-                Argument argument = PsiTreeUtil.findChildOfType(imp, Argument.class);
-                if (argument != null) {
-                    if (imp.isResource()) {
-                        PsiElement resolution = resolveImport(argument);
-                        if (resolution instanceof KeywordFile) {
-                            files.add((KeywordFile) resolution);
-                        }
-                    } else if (imp.isLibrary() || imp.isVariables()) {
-                        PsiElement resolved = resolveImport(argument);
-                        PyClass resolution = PythonResolver.castClass(resolved);
-                        if (resolution != null) {
-                            String originalNamespace = getOriginalNamespace(argument, resolution);
-                            files.add(new RobotPythonClass(getNamespace(imp, originalNamespace), originalNamespace, resolution,
-                                    ImportType.getType(imp.getPresentableText())));
-                        }
-                        PyFile file = PythonResolver.castFile(resolved);
-                        if (file != null) {
-                            String originalNamespace = getOriginalNamespace(argument, file);
-                            files.add(new RobotPythonFile(getNamespace(imp, originalNamespace), originalNamespace, file,
-                                    ImportType.getType(imp.getPresentableText())));
-                        }
+        Collection<Import> imports = PsiTreeUtil.findChildrenOfType(this, Import.class);
+        for (Import imp : imports) {
+            Argument argument = PsiTreeUtil.findChildOfType(imp, Argument.class);
+            if (argument != null) {
+                if (imp.isResource()) {
+                    PsiElement resolution = resolveImport(argument);
+                    if (resolution instanceof KeywordFile) {
+                        files.add((KeywordFile) resolution);
+                    }
+                } else if (imp.isLibrary() || imp.isVariables()) {
+                    PsiElement resolved = resolveImport(argument);
+                    PyClass resolution = PythonResolver.castClass(resolved);
+                    if (resolution != null) {
+                        String originalNamespace = getOriginalNamespace(argument, resolution);
+                        files.add(new RobotPythonClass(getNamespace(imp, originalNamespace), originalNamespace, resolution,
+                                ImportType.getType(imp.getPresentableText())));
+                    }
+                    PyFile file = PythonResolver.castFile(resolved);
+                    if (file != null) {
+                        String originalNamespace = getOriginalNamespace(argument, file);
+                        files.add(new RobotPythonFile(getNamespace(imp, originalNamespace), originalNamespace, file,
+                                ImportType.getType(imp.getPresentableText())));
                     }
                 }
             }
@@ -374,6 +373,7 @@ public class HeadingImpl extends RobotPsiElementBase implements Heading {
         }
         return files;
     }
+
 
     /**
      * search sibling library by keywords
@@ -401,6 +401,12 @@ public class HeadingImpl extends RobotPsiElementBase implements Heading {
                         if (file instanceof RobotPythonClass) {
                             if (((RobotPythonClass) file).getOriginalLibrary().equals(name)) {
                                 withName = ((RobotPythonClass) file).getLibrary();
+                                toBeAdded = true;
+                                break;
+                            }
+                        } else if (file instanceof RobotPythonFile) {
+                            if (((RobotPythonFile) file).getOriginalLibrary().equals(name)) {
+                                withName = ((RobotPythonFile) file).getLibrary();
                                 toBeAdded = true;
                                 break;
                             }
@@ -476,6 +482,14 @@ public class HeadingImpl extends RobotPsiElementBase implements Heading {
         String results = originalNameSpace;
         if (index > 0 && index + 1 < args.length) {
             results = args[index + 1].getPresentableText();
+        }
+        // after library path string replacement implemented, the file name may be changed
+        // for my owner patch, with setting Selenium2Library=SeleniumLibrary
+        else if (args.length >= 1 && originalNameSpace.equals("SeleniumLibrary")) {
+            String oresult = args[0].getPresentableText();
+            if (! oresult.contains(originalNameSpace)) {
+                results = oresult.replaceAll("^.*/|\\.py$", "");
+            }
         }
         return results;
     }

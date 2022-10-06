@@ -28,7 +28,7 @@ import java.util.Map;
  * @since 2014-06-28
  */
 public class RobotFileManager {
-
+//    put CACHE into RobotProjectData, avoid project disposed exception when switch between project
 //    private static final Map<String, PsiElement> FILE_CACHE = new HashMap<String, PsiElement>();
 //    private static final MultiMap<PsiElement, String> FILE_NAMES = MultiMap.createSet();
 
@@ -45,7 +45,6 @@ public class RobotFileManager {
             RobotProjectData.getInstance(element.getProject()).addToCache(element, value);
         }
     }
-
 
     @Nullable
     public static PsiElement findRobot(@Nullable String resource, @NotNull Project project,
