@@ -31,6 +31,8 @@ public class RobotKeywordProvider {
         KEYWORD_TABLE.addSyntax(RobotTokenTypes.HEADING, "*** Setting ***");
         KEYWORD_TABLE.addSyntax(RobotTokenTypes.HEADING, "*** Test Cases ***");
         KEYWORD_TABLE.addSyntax(RobotTokenTypes.HEADING, "*** Test Case ***");
+        KEYWORD_TABLE.addSyntax(RobotTokenTypes.HEADING, "*** Tasks ***");
+        KEYWORD_TABLE.addSyntax(RobotTokenTypes.HEADING, "*** Task ***");
         KEYWORD_TABLE.addSyntax(RobotTokenTypes.HEADING, "*** Keywords ***");
         KEYWORD_TABLE.addSyntax(RobotTokenTypes.HEADING, "*** Keyword ***");
         KEYWORD_TABLE.addSyntax(RobotTokenTypes.HEADING, "*** Metadata ***");
