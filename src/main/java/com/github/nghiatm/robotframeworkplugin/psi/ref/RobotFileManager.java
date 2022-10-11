@@ -1,7 +1,11 @@
 package com.github.nghiatm.robotframeworkplugin.psi.ref;
 
+import com.github.nghiatm.robotframeworkplugin.ide.config.RobotOptionsProvider;
+import com.github.nghiatm.robotframeworkplugin.psi.RobotProjectData;
 import com.github.nghiatm.robotframeworkplugin.psi.util.LogUtil;
-import com.intellij.notification.*;
+import com.intellij.notification.Notification;
+import com.intellij.notification.NotificationType;
+import com.intellij.notification.Notifications;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiElement;
@@ -9,13 +13,12 @@ import com.intellij.psi.PsiFile;
 import com.intellij.psi.search.FilenameIndex;
 import com.intellij.psi.search.GlobalSearchScope;
 import com.intellij.psi.search.ProjectScope;
-import com.intellij.util.containers.MultiMap;
-import com.github.nghiatm.robotframeworkplugin.ide.config.RobotOptionsProvider;
+import com.jetbrains.python.psi.PyFile;
+import com.jetbrains.python.psi.stubs.PyModuleNameIndex;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.Collection;
-import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -25,41 +28,21 @@ import java.util.Map;
  * @since 2014-06-28
  */
 public class RobotFileManager {
-
-    private static final Map<String, PsiElement> FILE_CACHE = new HashMap<String, PsiElement>();
-    private static final MultiMap<PsiElement, String> FILE_NAMES = MultiMap.createSet();
+//    put CACHE into RobotProjectData, avoid project disposed exception when switch between project
+//    private static final Map<String, PsiElement> FILE_CACHE = new HashMap<String, PsiElement>();
+//    private static final MultiMap<PsiElement, String> FILE_NAMES = MultiMap.createSet();
 
     private RobotFileManager() {
-        NotificationsConfiguration.getNotificationsConfiguration().register(
-                "intellibot.debug", NotificationDisplayType.NONE);
     }
 
     @Nullable
-    private static synchronized PsiElement getFromCache(@NotNull String value) {
-        PsiElement element = FILE_CACHE.get(value);
-        // evict the element if it is from an old instance
-        if (element != null && element.getProject().isDisposed()) {
-            evict(element);
-            return null;
-        }
-        return element;
+    private static synchronized PsiElement getFromCache(@NotNull String value, @NotNull Project project) {
+        return RobotProjectData.getInstance(project).getFromCache(value);
     }
 
     private static synchronized void addToCache(@Nullable PsiElement element, @NotNull String value) {
         if (element != null && !element.getProject().isDisposed()) {
-            FILE_CACHE.put(value, element);
-            FILE_NAMES.putValue(element, value);
-        }
-    }
-
-    public static synchronized void evict(@Nullable PsiElement element) {
-        if (element != null) {
-            Collection<String> keys = FILE_NAMES.remove(element);
-            if (keys != null) {
-                for (String key : keys) {
-                    FILE_CACHE.remove(key);
-                }
-            }
+            RobotProjectData.getInstance(element.getProject()).addToCache(element, value);
         }
     }
 
@@ -70,7 +53,7 @@ public class RobotFileManager {
         if (resource == null) {
             return null;
         }
-
+        resource = replacePredefinedVariables(resource, project);
         String[] file = getFilename(resource, "");
         String path = file[0];
             if(!path.contains("/")){
@@ -89,7 +72,7 @@ public class RobotFileManager {
             }
         }
 
-        PsiElement result = getFromCache(path+file[1]);
+        PsiElement result = getFromCache(path+file[1], project);
             if (result != null) {
             LogUtil.debug("Found ["+resource+"] in cache: "+ result.getContainingFile().getVirtualFile().getCanonicalPath(), "RobotFileManager", "findRobot", project);
             return result;
@@ -104,18 +87,22 @@ public class RobotFileManager {
         return result;
     }
 
+    private static String replacePredefinedVariables(String target, Project project){
+        for (Map.Entry<String, String> entry : RobotOptionsProvider.getInstance(project).getReplacementVariables().entrySet()) {
+            target = target.replaceAll("([$@%&]\\{"+entry.getKey()+"+)}", entry.getValue());
+        }
+        return target;
+    }
+
     @Nullable
     public static PsiElement findPython(@Nullable String library, @NotNull Project project,
                                         @NotNull PsiElement originalElement) {
         LogUtil.debug("Start findPython: "+ library, "RobotFileManager", "findPython", project);
-        if(library.contains("${env}")){
-            library= library.replace("${env}", "local");
-        }
-
         if (library == null) {
             return null;
         }
-        PsiElement result = getFromCache(library);
+        library = replacePredefinedVariables(library, project);
+        PsiElement result = getFromCache(library, project);
         if (result != null) {
             LogUtil.debug("Found from cached: "+ result, "RobotFileManager", "findPython", project);
             return result;
@@ -127,10 +114,27 @@ public class RobotFileManager {
             return result;
         }
 
-        String mod = library.replace(".py", "").replaceAll("\\.", "\\/");
+        debug(library, "Attemping module search", project);
+        List<PyFile> results = PyModuleNameIndex.find(library, project, true);
+        if (! results.isEmpty()) {
+            result = results.get(0);
+            addToCache(result, library);
+            return result;
+        }
+
+        // only chop .py at the end
+        String mod = library.replaceAll("\\.py$", "");
+        // if mod contain "/", then "." is most probably part of pathname, not to be replaced with "/"
+        if (! mod.contains("/"))
+            mod = mod.replaceAll("\\.", "\\/");
+
         while (mod.contains("//")) {
             mod = mod.replace("//", "/");
         }
+        if (mod.endsWith("/")) {
+            mod += "__init__.py";
+        }
+
         String[] file = getFilename(mod, ".py");
         // search project scope
         debug(library, "Attempting project search (python)", project);

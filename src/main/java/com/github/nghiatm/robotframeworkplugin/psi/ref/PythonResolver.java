@@ -1,8 +1,12 @@
 package com.github.nghiatm.robotframeworkplugin.psi.ref;
 
+import com.github.nghiatm.robotframeworkplugin.RobotBundle;
+import com.github.nghiatm.robotframeworkplugin.ide.config.RobotOptionsProvider;
 import com.intellij.ide.plugins.IdeaPluginDescriptor;
 import com.intellij.ide.plugins.PluginManagerCore;
-import com.intellij.notification.*;
+import com.intellij.notification.Notification;
+import com.intellij.notification.NotificationType;
+import com.intellij.notification.Notifications;
 import com.intellij.openapi.extensions.PluginId;
 import com.intellij.openapi.project.Project;
 import com.intellij.psi.PsiElement;
@@ -12,8 +16,6 @@ import com.jetbrains.python.psi.PyFile;
 import com.jetbrains.python.psi.PyTargetExpression;
 import com.jetbrains.python.psi.stubs.PyClassNameIndex;
 import com.jetbrains.python.psi.stubs.PyVariableNameIndex;
-import com.github.nghiatm.robotframeworkplugin.RobotBundle;
-import com.github.nghiatm.robotframeworkplugin.ide.config.RobotOptionsProvider;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -30,8 +32,6 @@ public class PythonResolver {
     private static Boolean hasPython;
 
     private PythonResolver() {
-        NotificationsConfiguration.getNotificationsConfiguration().register(
-                "intellibot.debug", NotificationDisplayType.NONE);
     }
 
     @Nullable
@@ -81,14 +81,14 @@ public class PythonResolver {
         String shortName = getShortName(name);
         Collection<PyClass> classes = safeFindClass(shortName, project);
         PyClass matchedByName = null;
-        debug(project, "Found classes for ["+name+"]["+shortName+"]: "+ classes);
-        for (PyClass pyClass : classes) {
-            debug(project, "Class name: "+ pyClass.getName());
-            debug(project, "Class qualified name: "+ pyClass.getQualifiedName());
-            if(pyClass.getClassAttributes().size()>0){
-                debug(project, "File name: "+pyClass.getClassAttributes().get(0).getContainingFile().getName());
-            }
-        }
+//        debug(project, "Found classes for ["+name+"]["+shortName+"]: "+ classes);
+//        for (PyClass pyClass : classes) {
+//            debug(project, "Class name: "+ pyClass.getName());
+//            debug(project, "Class qualified name: "+ pyClass.getQualifiedName());
+//            if(pyClass.getClassAttributes().size()>0){
+//                debug(project, "File name: "+pyClass.getClassAttributes().get(0).getContainingFile().getName());
+//            }
+//        }
         for (PyClass pyClass : classes) {
             String qName = pyClass.getQualifiedName();
             if (qName != null) {
@@ -109,6 +109,24 @@ public class PythonResolver {
                 matchedByName = pyClass;
             }
         }
+        if (! name.startsWith("robot.libraries.")) {
+            name = "robot.libraries." + name;
+            for (PyClass pyClass : classes) {
+                String qName = pyClass.getQualifiedName();
+                if (qName != null) {
+                    // For importing 'Library foo.bar.bar'
+                    if (qName.equals(name)) {
+                        return pyClass;
+                    }
+
+                    // For importing 'Library foo.bar'
+                    if (qName.equals(name + "." + shortName)) {
+                        return pyClass;
+                    }
+                }
+            }
+        }
+
         return matchedByName;
     }
 

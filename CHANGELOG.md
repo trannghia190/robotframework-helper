@@ -3,12 +3,30 @@
 # Changelog
 
 ## [Unreleased]
-
 + Refactor variable, keyword
++ Import resource in config
 + Run keyword by list
-+ Show report result
 
-## [0.0.1-5]
+## [0.1.0-1]
+### Added
+- support for Tasks
+- add option to control whether you do findChildrenClass.
+- add option to control when expand 2 spaces to 4 spaces when type
+- add predefined variables configuration
+### Changed
+- optimize performance 
+- space expand will be invoked for robot file only
+- improve the lexical analyzer behaviour in variable table when type ${
+- enable resolve variable which using extended variable syntax. e.g. ${var * 10 + 3}
+- improve python lib search
+### Fixed
+- not regard ${123} ${-123} as variable
+- solve Project Disposed exception when switch between projects
+- fix bug of Library WITH NAME
+- resolve exception if variable text is "${}"
+- process FOR loop
+
+## [0.0.2-1]
 ### Added
 - Run using Robot Runner Plugin (if enabled)
 - Add variable config 

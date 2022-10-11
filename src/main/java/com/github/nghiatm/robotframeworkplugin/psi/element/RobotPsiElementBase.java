@@ -1,13 +1,13 @@
 package com.github.nghiatm.robotframeworkplugin.psi.element;
 
 import com.github.nghiatm.robotframeworkplugin.psi.util.PatternUtil;
+import com.github.nghiatm.robotframeworkplugin.psi.util.PerformanceEntity;
 import com.intellij.extapi.psi.ASTWrapperPsiElement;
 import com.intellij.lang.ASTNode;
 import com.intellij.navigation.ItemPresentation;
 import com.intellij.openapi.util.Iconable;
 import com.intellij.psi.PsiElement;
 import com.intellij.util.IncorrectOperationException;
-import com.github.nghiatm.robotframeworkplugin.psi.util.PerformanceEntity;
 import org.jetbrains.annotations.NotNull;
 
 import javax.swing.*;
@@ -52,7 +52,7 @@ public abstract class RobotPsiElementBase extends ASTWrapperPsiElement implement
     @NotNull
     @Override
     public String getDebugFileName() {
-        return getContainingFile().getVirtualFile().getName();
+        return getContainingFile().getOriginalFile().getVirtualFile().getName();
     }
 
     @NotNull

@@ -1,5 +1,7 @@
 package com.github.nghiatm.robotframeworkplugin.ide.config;
 
+import com.intellij.notification.NotificationDisplayType;
+import com.intellij.notification.NotificationsConfiguration;
 import com.intellij.openapi.components.PersistentStateComponent;
 import com.intellij.openapi.components.ServiceManager;
 import com.intellij.openapi.components.State;
@@ -23,13 +25,22 @@ import java.util.Map;
 )
 public class RobotOptionsProvider implements PersistentStateComponent<RobotOptionsProvider.State> {
 
+    static {
+        NotificationsConfiguration.getNotificationsConfiguration().register(
+                "intellibot.debug", NotificationDisplayType.NONE);
+    }
+
+
     public static class State {
         public boolean transitiveImports = true;
         public boolean globalVariables = true;
         public boolean debug = false;
         public boolean capitalizeKeywords = true;
         public boolean inlineVariableSearch = false;
-        public Map<String, String> variables = new HashMap<>();
+        public boolean searchChildKeywords = true;
+        public boolean expandSuperSpaces = true;
+        public Map<String, String> execVariables = new HashMap<>();
+        public Map<String, String> replacementVariables = new HashMap<>();
 
     }
 
@@ -52,22 +63,49 @@ public class RobotOptionsProvider implements PersistentStateComponent<RobotOptio
         this.state.globalVariables = state.globalVariables;
         this.state.capitalizeKeywords = state.capitalizeKeywords;
         this.state.inlineVariableSearch = state.inlineVariableSearch;
-        this.state.variables = state.variables;
+        this.state.execVariables = state.execVariables;
+        this.state.replacementVariables = state.replacementVariables;
+        this.state.searchChildKeywords = state.searchChildKeywords;
+        this.state.expandSuperSpaces = state.expandSuperSpaces;
     }
 
-    public void setVariables(Map<String, String> variables){
-        this.state.variables = variables;
+    public void setExpandSuperSpaces(boolean expandSuperSpaces){
+        this.state.expandSuperSpaces = expandSuperSpaces;
     }
 
-    public void setVariables(String[][] variables){
+    public boolean expandSuperSpaces(){
+        return this.state.expandSuperSpaces;
+    }
+
+    public void setReplacementVariables(Map<String, String> variables){
+        this.state.replacementVariables = variables;
+    }
+
+    public Map<String, String> getReplacementVariables(){
+        return this.state.replacementVariables;
+    }
+
+    public void setExecVariables(Map<String, String> variables){
+        this.state.execVariables = variables;
+    }
+
+    public void setExecVariables(String[][] variables){
         for(int i=0; i< variables.length; i++){
             String key = variables[i][0];
-            this.state.variables.put(key, variables[i][1]);
+            this.state.execVariables.put(key, variables[i][1]);
         }
     }
 
-    public Map<String, String> getVariables(){
-        return this.state.variables;
+    public Map<String, String> getExecVariables(){
+        return this.state.execVariables;
+    }
+
+    public boolean searchChildKeywords() {
+        return this.state.searchChildKeywords;
+    }
+
+    public void setSearchChildKeywords(boolean searchChildKeywords) {
+        this.state.searchChildKeywords = searchChildKeywords;
     }
 
     public boolean isDebug() {

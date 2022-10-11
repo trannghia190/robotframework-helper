@@ -48,7 +48,7 @@ public class RobotRunnerConfigurationProducer extends LazyRunConfigurationProduc
                                                     @NotNull ConfigurationContext context,
                                                     @NotNull Ref<PsiElement> sourceElement) {
         if (isValidRobotExecutableScript(context)) {
-            Map<String, String> variables = RobotOptionsProvider.getInstance(context.getProject()).getVariables();
+            Map<String, String> variables = RobotOptionsProvider.getInstance(context.getProject()).getExecVariables();
             if(isRobotRunnerPluginEnabled){
                 RobotRunConfiguration runConfig = (RobotRunConfiguration) runConfigObj;
                 runConfig.setName(getRunDisplayName(context));
@@ -127,7 +127,7 @@ public class RobotRunnerConfigurationProducer extends LazyRunConfigurationProduc
     public boolean isConfigurationFromContext(@NotNull RunConfiguration runConfigObj,
                                               @NotNull ConfigurationContext context) {
         if (isValidRobotExecutableScript(context)) {
-            Map<String, String> variables = RobotOptionsProvider.getInstance(context.getProject()).getVariables();
+            Map<String, String> variables = RobotOptionsProvider.getInstance(context.getProject()).getExecVariables();
             if(isRobotRunnerPluginEnabled){
                 RobotRunConfiguration runConfig = (RobotRunConfiguration) runConfigObj;
                 boolean ret = runConfig.getOptions().getTestNames().size()== 1
