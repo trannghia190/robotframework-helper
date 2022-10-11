@@ -10,21 +10,37 @@
     <change-notes>Initial release of the RobotFramework Support plugin.</change-notes>
 
     <depends>com.intellij.modules.python</depends>
-<!--    <depends>PythonCore</depends>-->
-    <depends optional="true" >com.github.rey5137.robot-runner-plugin</depends>
+    <!-- Ultimate -->
+    <!--suppress PluginXmlValidity -->
+    <depends optional="true">Pythonid</depends>
+    <!-- Community Edition -->
+    <!--suppress PluginXmlValidity -->
+    <depends optional="true">PythonCore</depends>
+
+
+    <depends optional="true" config-file="myPluginId-robotRunner.xml">com.github.rey5137.robot-runner-plugin</depends>
 
 
     <extensions defaultExtensionNs="com.intellij">
-
-<!--        <fileEditorProvider-->
-<!--            implementation="com.github.rey5137.robotrunnerplugin.editors.RobotOutputFileEditorProvider"/>-->
 
         <projectConfigurable groupId="language"
                              instance="com.github.nghiatm.robotframeworkplugin.ide.config.RobotConfiguration"/>
         <projectService
                 serviceImplementation="com.github.nghiatm.robotframeworkplugin.ide.config.RobotOptionsProvider"/>
+        <projectService serviceImplementation="com.github.nghiatm.robotframeworkplugin.psi.RobotProjectData" />
+        <typedHandler implementation="com.github.nghiatm.robotframeworkplugin.ide.RobotTypedHandlerDelegate"/>
 
-        <fileTypeFactory implementation="com.github.nghiatm.robotframeworkplugin.psi.RobotFileTypeHandler"/>
+<!--        <fileTypeFactory implementation="com.github.nghiatm.robotframeworkplugin.psi.RobotFileTypeHandler"/>-->
+        <fileType name="Robot Feature"
+                  implementationClass="com.github.nghiatm.robotframeworkplugin.psi.RobotFeatureFileType"
+                  fieldName="INSTANCE"
+                  language="Robot"
+                  extensions="robot"/>
+        <fileType name="Robot Resource"
+                  implementationClass="com.github.nghiatm.robotframeworkplugin.psi.RobotResourceFileType"
+                  fieldName="INSTANCE"
+                  language="Robot"
+                  extensions="resource"/>
         <colorSettingsPage implementation="com.github.nghiatm.robotframeworkplugin.ide.config.RobotColorsPage"/>
 
         <!-- IDE Hooks -->

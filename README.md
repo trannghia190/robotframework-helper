@@ -4,13 +4,12 @@ Robot Framework plugin for PyCharm.
 
 Forked from https://github.com/mtrubs/intellibot
 ## Features
-### 0.0.1
-* ##### Structure navigation 
-* ##### Syntax Highlighting
-* ##### Auto Suggestion
-* ##### Cases Execution
-* ##### Supported Resource File
-* ##### Supported IF/ELSE Syntax
-
+* Structure navigation 
+* Syntax Highlighting
+* Auto Suggestion
+* Cases or Suites Execution
+* Supported Resource File
+* Support run with Robot Runner (https://plugins.jetbrains.com/plugin/16424-robot-runner)
+* Support add predefined variables
 
 <!-- Plugin description end -->

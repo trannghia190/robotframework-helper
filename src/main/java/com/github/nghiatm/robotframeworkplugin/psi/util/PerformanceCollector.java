@@ -1,7 +1,9 @@
 package com.github.nghiatm.robotframeworkplugin.psi.util;
 
-import com.intellij.notification.*;
 import com.github.nghiatm.robotframeworkplugin.ide.config.RobotOptionsProvider;
+import com.intellij.notification.Notification;
+import com.intellij.notification.NotificationType;
+import com.intellij.notification.Notifications;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -21,8 +23,6 @@ public class PerformanceCollector {
         this.entity = entity;
         this.context = context;
         this.start = System.currentTimeMillis();
-        NotificationsConfiguration.getNotificationsConfiguration().register(
-                "intellibot.debug", NotificationDisplayType.NONE);
     }
 
     public void complete() {
