@@ -154,7 +154,6 @@ public class KeywordDefinitionImpl extends RobotPsiElementBase implements Keywor
         if (text == null) {
             return false;
         }
-        String myText = getPresentableText();
         Pattern namePattern = this.pattern;
         if (namePattern == null) {
             namePattern = buildPattern(getNamespace(), getPresentableText().trim());

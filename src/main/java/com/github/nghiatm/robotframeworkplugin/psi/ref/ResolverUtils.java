@@ -32,6 +32,7 @@ public class ResolverUtils {
     private static final Pattern VARIABLE_BASENAME = Pattern.compile("([\\$\\@\\%\\&]\\{[a-zA-Z0-9 _]+)[^a-zA-Z0-9 _}].*");
     private static final Pattern IF_ELSE_PATTERN = Pattern.compile("IF|ELSE( IF)?");
     private static final Pattern VARIABLE_IS_NUMBER = Pattern.compile("\\$\\{[-+]?[0-9.]+\\b.*");
+    private static final Pattern TRY_EXCEPT_PATTERN = Pattern.compile("TRY|EXCEPT|FINALLY");
 
 
     private ResolverUtils() {
@@ -47,6 +48,14 @@ public class ResolverUtils {
             return null;
         } else if (IF_ELSE_PATTERN.matcher(keywordText).matches()) {
             keywordText = "Run Keyword If";
+        } else if (TRY_EXCEPT_PATTERN.matcher(keywordText).matches()) {
+            keywordText = "Run Keyword And Ignore Error";
+        } else if (keywordText.equals("CONTINUE")) {
+            keywordText = "Continue For Loop";
+        } else if (keywordText.equals("BREAK")) {
+            keywordText = "Exit For Loop";
+        } else if (keywordText.equals("RETURN")) {
+            keywordText = "Return From Keyword";
         }
         RobotFile robotFile = (RobotFile) file;
 //        LogUtil.debug("Find ["+keywordText+"] in same file", "ResolverUtils", "resolveKeywordFromFile", file.getProject());
@@ -59,7 +68,16 @@ public class ResolverUtils {
         Set<KeywordFile> importFiles = robotFile.getImportedFiles(includeTransitive).stream().collect(Collectors.toSet());
 //        LogUtil.debug("Find ["+keywordText+"] in imported files: " + importFilesSet, "ResolverUtils", "resolveKeywordFromFile", file.getProject());
         for (KeywordFile imported : importFiles) {
-            if (imported.getImportType() == ImportType.LIBRARY || imported.getImportType() == ImportType.RESOURCE) {
+            if (imported.getImportType() == ImportType.RESOURCE) {
+                for (DefinedKeyword keyword : imported.getDefinedKeywords()) {
+                    if (keyword.matches(keywordText)) {
+                        return keyword.reference();
+                    }
+                }
+            }
+        }
+        for (KeywordFile imported : importFiles) {
+            if (imported.getImportType() == ImportType.LIBRARY) {
                 for (DefinedKeyword keyword : imported.getDefinedKeywords()) {
                     if (keyword.matches(keywordText)) {
                         return keyword.reference();
@@ -162,7 +180,6 @@ public class ResolverUtils {
             // just return something, for number it don't need resolving
             return parent;
         }
-
         return null;
     }
 

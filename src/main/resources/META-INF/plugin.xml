@@ -18,7 +18,7 @@
     <depends optional="true">PythonCore</depends>
 
 
-    <depends optional="true" >com.github.rey5137.robot-runner-plugin</depends>
+    <depends optional="true" config-file="myPluginId-robotRunner.xml">com.github.rey5137.robot-runner-plugin</depends>
 
 
     <extensions defaultExtensionNs="com.intellij">
