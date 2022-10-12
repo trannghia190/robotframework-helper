@@ -1,5 +1,6 @@
 package com.github.nghiatm.robotframeworkplugin.psi.element;
 
+import com.github.nghiatm.robotframeworkplugin.psi.util.LogUtil;
 import com.github.nghiatm.robotframeworkplugin.psi.util.PatternUtil;
 import com.github.nghiatm.robotframeworkplugin.psi.util.PerformanceEntity;
 import com.intellij.extapi.psi.ASTWrapperPsiElement;
@@ -66,8 +67,9 @@ public abstract class RobotPsiElementBase extends ASTWrapperPsiElement implement
         return getPresentableText();
     }
 
-    public PsiElement setName(@NotNull String var1) throws IncorrectOperationException {
+    public PsiElement setName(@NotNull String name) throws IncorrectOperationException {
         // TODO: for renaming an element
+        LogUtil.debug("setName of type ["+this.getOriginalElement().getNode().getElementType()+"] from ["+this.getDebugText()+"] to ["+name+"]", "RobotPsiElementBase", "setName", this.getProject());
         return this;
     }
 }

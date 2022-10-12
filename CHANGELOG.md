@@ -1,13 +1,13 @@
-<!-- Keep a Changelog guide -> https://keepachangelog.com -->
-
-# Changelog
-
 ## [Unreleased]
 + Refactor variable, keyword
 + Import resource in config
 + Run keyword by list
 
-## [0.1.0-1]
+## [1.2.0]
+### Added
+- Refactoring variables and keywords
+
+## [1.1.0]
 ### Added
 - support for Tasks
 - add option to control whether you do findChildrenClass.
@@ -26,18 +26,18 @@
 - resolve exception if variable text is "${}"
 - process FOR loop
 
-## [0.0.2-1]
+## [1.0.1]
 ### Added
 - Run using Robot Runner Plugin (if enabled)
 - Add variable config 
 ### Changed
 - Update execute command
 
-## [0.0.1-4]
+## [0.0.2]
 ### Fixed
 - Fix jump to file issue
 - Fix incorrect find import file
 
-## [0.0.1-1]
+## [0.0.1]
 ### Added
 - Initial scaffold created from [IntelliJ Platform Plugin Template](https://github.com/JetBrains/intellij-platform-plugin-template)

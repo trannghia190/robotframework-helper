@@ -7,8 +7,6 @@
         Robot Framework plugin for IntelliJ-based IDEs.
     </description>
 
-    <change-notes>Initial release of the RobotFramework Support plugin.</change-notes>
-
     <depends>com.intellij.modules.python</depends>
     <!-- Ultimate -->
     <!--suppress PluginXmlValidity -->
@@ -63,6 +61,7 @@
                                implementationClass="com.github.nghiatm.robotframeworkplugin.psi.RobotParserDefinition"/>
         <lang.psiStructureViewFactory language="Robot"
                                       implementationClass="com.github.nghiatm.robotframeworkplugin.ide.structure.RobotStructureViewFactory"/>
+        <lang.namesValidator language="Robot" implementationClass="com.github.nghiatm.robotframeworkplugin.ide.RobotNameValidator"/>
 
         <!-- Manipulators -->
         <lang.elementManipulator forClass="com.github.nghiatm.robotframeworkplugin.psi.element.KeywordInvokable"
@@ -71,7 +70,6 @@
                                  implementationClass="com.github.nghiatm.robotframeworkplugin.psi.manip.ArgumentManipulator"/>
         <lang.elementManipulator forClass="com.github.nghiatm.robotframeworkplugin.psi.element.Variable"
                                  implementationClass="com.github.nghiatm.robotframeworkplugin.psi.manip.VariableManipulator"/>
-
         <!-- Inspections -->
         <!-- Inspections: Compilation -->
         <localInspection language="Robot" shortName="RobotKeywordNotFound"

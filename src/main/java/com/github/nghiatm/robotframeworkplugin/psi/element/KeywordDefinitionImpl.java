@@ -1,13 +1,16 @@
 package com.github.nghiatm.robotframeworkplugin.psi.element;
 
 import com.github.nghiatm.robotframeworkplugin.ide.icons.RobotIcons;
+import com.github.nghiatm.robotframeworkplugin.psi.util.ExtRobotPsiUtils;
 import com.github.nghiatm.robotframeworkplugin.psi.util.PerformanceCollector;
 import com.github.nghiatm.robotframeworkplugin.psi.util.PerformanceEntity;
 import com.intellij.lang.ASTNode;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiNameIdentifierOwner;
+import com.intellij.psi.tree.TokenSet;
 import com.intellij.psi.util.PsiTreeUtil;
+import com.intellij.util.IncorrectOperationException;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -273,5 +276,18 @@ public class KeywordDefinitionImpl extends RobotPsiElementBase implements Keywor
         } else {
             return RobotIcons.KEYWORD_DEFINITION;
         }
+    }
+
+    @Override
+    public PsiElement setName(@NotNull String name) throws IncorrectOperationException {
+        super.setName(name);
+        KeywordDefinitionImpl newElement = new ExtRobotPsiUtils(this).createKeywordDefinitionImpl(name);
+        ASTNode[] childNodes = this.getNode().getChildren(TokenSet.ANY);
+        for(int i=0; i<childNodes.length;i++){
+            if(i==0) continue;
+            newElement.getNode().addChild(childNodes[i]);
+        }
+        this.getNode().getTreeParent().replaceChild(this.getNode(), newElement.getNode());
+        return this;
     }
 }
