@@ -8,7 +8,6 @@ import com.intellij.lang.ASTNode;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiNameIdentifierOwner;
-import com.intellij.psi.tree.TokenSet;
 import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.util.IncorrectOperationException;
 import org.jetbrains.annotations.NotNull;
@@ -282,12 +281,7 @@ public class KeywordDefinitionImpl extends RobotPsiElementBase implements Keywor
     public PsiElement setName(@NotNull String name) throws IncorrectOperationException {
         super.setName(name);
         KeywordDefinitionImpl newElement = new ExtRobotPsiUtils(this).createKeywordDefinitionImpl(name);
-        ASTNode[] childNodes = this.getNode().getChildren(TokenSet.ANY);
-        for(int i=0; i<childNodes.length;i++){
-            if(i==0) continue;
-            newElement.getNode().addChild(childNodes[i]);
-        }
-        this.getNode().getTreeParent().replaceChild(this.getNode(), newElement.getNode());
+        this.getNode().replaceChild(this.getNode().getFirstChildNode(), newElement.getNode().getFirstChildNode());
         return this;
     }
 }
