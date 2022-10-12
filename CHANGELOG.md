@@ -5,6 +5,10 @@
 ## [1.2.0]
 ### Added
 - Refactoring variables and keywords
+### Changed
+- Optimize cache & search file
+### Fixed
+- Fix NPE
 
 ## [1.1.0]
 ### Added
