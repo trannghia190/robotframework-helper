@@ -1,7 +1,7 @@
 package com.github.nghiatm.robotframeworkplugin.psi.manip;
 
 import com.github.nghiatm.robotframeworkplugin.psi.element.VariableImpl;
-import com.github.nghiatm.robotframeworkplugin.psi.util.ExtRobotPsiUtils;
+import com.github.nghiatm.robotframeworkplugin.psi.util.LogUtil;
 import com.intellij.openapi.util.TextRange;
 import com.intellij.psi.AbstractElementManipulator;
 import com.intellij.util.IncorrectOperationException;
@@ -15,9 +15,8 @@ public class VariableManipulator extends AbstractElementManipulator<VariableImpl
     @Override
     public VariableImpl handleContentChange(@NotNull VariableImpl element, @NotNull TextRange range,
                                         String newContent) throws IncorrectOperationException {
-        VariableImpl newElement = new ExtRobotPsiUtils(element).createVariable(newContent);
-        assert newElement!=null;
-        element.getNode().getTreeParent().replaceChild(element.getNode(), newElement.getNode());
+        LogUtil.debug(element.getText(), "VariableManipulator", "handleContent", element.getProject());
+        element.setName(newContent);
         return element;
     }
 }

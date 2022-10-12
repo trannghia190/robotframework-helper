@@ -10,6 +10,7 @@ Forked from https://github.com/mtrubs/intellibot
 * Cases or Suites Execution
 * Supported Resource File
 * Support run with Robot Runner (https://plugins.jetbrains.com/plugin/16424-robot-runner)
-* Support add predefined variables
+* Replace for predefined variables
+* Refactoring keywords & variables
 
 <!-- Plugin description end -->
