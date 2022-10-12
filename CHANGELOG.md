@@ -1,5 +1,4 @@
 ## [Unreleased]
-+ Refactor variable, keyword
 + Import resource in config
 + Run keyword by list
 
