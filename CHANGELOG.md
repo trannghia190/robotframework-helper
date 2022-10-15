@@ -5,6 +5,8 @@
 ## [1.2.0]
 ### Added
 - Refactoring variables and keywords
+- Spell check for keywords
+- Add FOR, IF, TRY syntax template suggestion
 ### Changed
 - Optimize cache & search file
 ### Fixed

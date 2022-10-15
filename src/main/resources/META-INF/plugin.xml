@@ -63,6 +63,11 @@
                                       implementationClass="com.github.nghiatm.robotframeworkplugin.ide.structure.RobotStructureViewFactory"/>
         <lang.namesValidator language="Robot" implementationClass="com.github.nghiatm.robotframeworkplugin.ide.RobotNameValidator"/>
 
+        <spellchecker.support language="Robot" implementationClass="com.github.nghiatm.robotframeworkplugin.psi.RobotSpellCheckingStrategy"/>
+
+        <defaultLiveTemplates file="/liveTemplates/RobotFramework.xml"/>
+        <liveTemplateContext implementation="com.github.nghiatm.robotframeworkplugin.ide.RobotFrameworkContext"/>
+
         <!-- Manipulators -->
         <lang.elementManipulator forClass="com.github.nghiatm.robotframeworkplugin.psi.element.KeywordInvokable"
                                  implementationClass="com.github.nghiatm.robotframeworkplugin.psi.manip.KeywordInvokableManipulator"/>
