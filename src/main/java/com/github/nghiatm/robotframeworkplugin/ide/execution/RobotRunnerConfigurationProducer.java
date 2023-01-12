@@ -174,7 +174,11 @@ public class RobotRunnerConfigurationProducer extends LazyRunConfigurationProduc
     private static String getTestCaseName(@NotNull ConfigurationContext context) {
         Location<?> location = context.getLocation();
         if (location != null) {
-            return getKeywordNameFromAnyElement(location.getPsiElement());
+            String keywordName = getKeywordNameFromAnyElement(location.getPsiElement());
+            if (keywordName.length() > 80){
+                keywordName = keywordName.split("-")[0]+"*";
+            }
+            return keywordName;
         }
         return "";
     }

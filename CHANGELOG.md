@@ -1,6 +1,4 @@
 ## [Unreleased]
-+ Import resource in config
-+ Run keyword by list
 
 ## [1.2.0]
 ### Added
@@ -11,6 +9,7 @@
 - Optimize cache & search file
 ### Fixed
 - Fix NPE
+- Fix run long keyword
 
 ## [1.1.0]
 ### Added

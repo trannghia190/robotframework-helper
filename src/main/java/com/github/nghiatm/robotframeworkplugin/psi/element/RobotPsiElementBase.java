@@ -68,7 +68,7 @@ public abstract class RobotPsiElementBase extends ASTWrapperPsiElement implement
     }
 
     public PsiElement setName(@NotNull String name) throws IncorrectOperationException {
-        // TODO: for renaming an element
+        //for renaming an element -> handle by each type
         LogUtil.debug("setName of type ["+this.getOriginalElement().getNode().getElementType()+"] from ["+this.getDebugText()+"] to ["+name+"]", "RobotPsiElementBase", "setName", this.getProject());
         return this;
     }

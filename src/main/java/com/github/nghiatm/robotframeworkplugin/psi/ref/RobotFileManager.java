@@ -65,12 +65,15 @@ public class RobotFileManager {
         if (path.contains("./")) {
             // contains a relative path
             VirtualFile workingDir = originalElement.getContainingFile().getOriginalFile().getVirtualFile().getParent();
-            VirtualFile relativePath = workingDir.findFileByRelativePath(path);
-            if (relativePath != null && relativePath.isDirectory() && relativePath.getCanonicalPath() != null) {
-                debug(resource, "changing relative path to: " + relativePath.getCanonicalPath(), project);
-                path = relativePath.getCanonicalPath();
-                if (!path.endsWith("/")) {
-                    path += "/";
+            if (workingDir == null) workingDir = originalElement.getContainingFile().getVirtualFile().getParent();
+            if (workingDir != null) {
+                VirtualFile relativePath = workingDir.findFileByRelativePath(path);
+                if (relativePath != null && relativePath.isDirectory() && relativePath.getCanonicalPath() != null) {
+                    debug(resource, "changing relative path to: " + relativePath.getCanonicalPath(), project);
+                    path = relativePath.getCanonicalPath();
+                    if (!path.endsWith("/")) {
+                        path += "/";
+                    }
                 }
             }
         }
@@ -211,12 +214,15 @@ public class RobotFileManager {
         if (path.contains("./")) {
             // contains a relative path
             VirtualFile workingDir = originalElement.getContainingFile().getOriginalFile().getVirtualFile().getParent();
-            VirtualFile relativePath = workingDir.findFileByRelativePath(path);
-            if (relativePath != null && relativePath.isDirectory() && relativePath.getCanonicalPath() != null) {
-                debug(original, "changing relative path to: " + relativePath.getCanonicalPath(), project);
-                path = relativePath.getCanonicalPath();
-                if (!path.endsWith("/")) {
-                    path += "/";
+            if (workingDir == null) workingDir = originalElement.getContainingFile().getVirtualFile().getParent();
+            if (workingDir != null) {
+                VirtualFile relativePath = workingDir.findFileByRelativePath(path);
+                if (relativePath != null && relativePath.isDirectory() && relativePath.getCanonicalPath() != null) {
+                    debug(original, "changing relative path to: " + relativePath.getCanonicalPath(), project);
+                    path = relativePath.getCanonicalPath();
+                    if (!path.endsWith("/")) {
+                        path += "/";
+                    }
                 }
             }
         }

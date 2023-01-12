@@ -23,18 +23,22 @@ public class RobotRunLineMarkerProvider extends RunLineMarkerContributor {
     @Override
     public @Nullable Info getInfo(@NotNull PsiElement element) {
         if (element.getContainingFile().getVirtualFile().getFileType() instanceof RobotFeatureFileType) {
-            PsiElement targetElement = element.getParent().getParent();
-            if (element instanceof LeafElement &&
-                    targetElement instanceof KeywordDefinitionImpl) {
-                Collection<DefinedKeyword> testCases = RobotUtil.getTestCasesFromElement(element);
-                for (DefinedKeyword testCase: testCases) {
-                    if (testCase.getKeywordName().equals(element.getText())) {
-                        final AnAction[] actions = ExecutorAction.getActions();
-                        return new Info(AllIcons.RunConfigurations.TestState.Run, actions,
-                                e -> join(mapNotNull(actions, action -> getText(action, e)), "\n"));
+            try{
+                PsiElement targetElement = element.getParent().getParent();
+                if (element instanceof LeafElement &&
+                        targetElement instanceof KeywordDefinitionImpl) {
+                    Collection<DefinedKeyword> testCases = RobotUtil.getTestCasesFromElement(element);
+                    for (DefinedKeyword testCase: testCases) {
+                        if (testCase.getKeywordName().equals(element.getText())) {
+                            final AnAction[] actions = ExecutorAction.getActions();
+                            return new Info(AllIcons.RunConfigurations.TestState.Run, actions,
+                                    e -> join(mapNotNull(actions, action -> getText(action, e)), "\n"));
+                        }
                     }
                 }
+            }catch (Exception e){
             }
+
         }
         return null;
     }
