@@ -31,6 +31,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 
 public class RobotRunnerConfigurationProducer extends LazyRunConfigurationProducer<RunConfiguration> {
@@ -175,12 +176,26 @@ public class RobotRunnerConfigurationProducer extends LazyRunConfigurationProduc
         Location<?> location = context.getLocation();
         if (location != null) {
             String keywordName = getKeywordNameFromAnyElement(location.getPsiElement());
-            if (keywordName.length() > 80){
-                keywordName = keywordName.split("-")[0]+"*";
+            int wildCardPosition = getWildcardCharacterPosition(keywordName);
+            if (wildCardPosition>0){
+//                keywordName = keywordName.split("-")[0]+"*";
+                keywordName = keywordName.substring(0, wildCardPosition-1)+"*";
             }
             return keywordName;
         }
         return "";
+    }
+
+    private static int getWildcardCharacterPosition(String text){
+        if(text.contains("[") || text.contains("]") || text.contains("?") || text.contains("*")){
+            int a = text.indexOf("[");
+            int b = text.indexOf("]");
+            int c = text.indexOf("?");
+            int d = text.indexOf("*");
+            List<Integer> list= Arrays.asList(a, b, c, d);
+            return list.stream().filter(value ->  value >0).min(Integer::compare).get();
+        }
+        return -1;
     }
 
     @NotNull

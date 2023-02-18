@@ -1,16 +1,11 @@
 package com.github.nghiatm.robotframeworkplugin.psi.ref;
 
-import com.github.nghiatm.robotframeworkplugin.RobotBundle;
 import com.github.nghiatm.robotframeworkplugin.ide.config.RobotOptionsProvider;
-import com.intellij.ide.plugins.IdeaPluginDescriptor;
-import com.intellij.ide.plugins.PluginManagerCore;
 import com.intellij.notification.Notification;
 import com.intellij.notification.NotificationType;
 import com.intellij.notification.Notifications;
-import com.intellij.openapi.extensions.PluginId;
 import com.intellij.openapi.project.Project;
 import com.intellij.psi.PsiElement;
-import com.intellij.util.PlatformUtils;
 import com.jetbrains.python.psi.PyClass;
 import com.jetbrains.python.psi.PyFile;
 import com.jetbrains.python.psi.PyTargetExpression;
@@ -27,38 +22,54 @@ import java.util.Collections;
  */
 public class PythonResolver {
 
-    private static final String PYTHON_PLUGIN_U = "Pythonid";
-    private static final String PYTHON_PLUGIN_CE = "PythonCore";
-    private static Boolean hasPython;
+//    private static final String PYTHON_PLUGIN_U = "Pythonid";
+//    private static final String PYTHON_PLUGIN_CE = "PythonCore";
+//    private static Boolean hasPython;
 
     private PythonResolver() {
     }
 
     @Nullable
     public static PyClass castClass(@Nullable PsiElement element) {
-        if (element != null && hasPython(element.getProject())) {
-            if (element instanceof PyClass) {
-                return (PyClass) element;
+        try{
+            if (element != null
+//                && hasPython(element.getProject())
+            ) {
+                if (element instanceof PyClass) {
+                    return (PyClass) element;
+                }
             }
+        }catch (Exception e){
+            e.printStackTrace();
+            return null;
         }
+
         return null;
     }
 
     @Nullable
     public static PyFile castFile(@Nullable PsiElement element) {
-        if (element != null && hasPython(element.getProject())) {
-            if (element instanceof PyFile) {
-                return (PyFile) element;
+        try{
+            if (element != null
+//                && hasPython(element.getProject())
+            ) {
+                if (element instanceof PyFile) {
+                    return (PyFile) element;
+                }
             }
+        }catch (Exception e){
+            e.printStackTrace();
+            return null;
         }
+
         return null;
     }
 
     @Nullable
     public static PyTargetExpression findVariable(@NotNull String name, @NotNull Project project) {
-        if (!hasPython(project)) {
-            return null;
-        }
+//        if (!hasPython(project)) {
+//            return null;
+//        }
         Collection<PyTargetExpression> variables = safeFindVariable(name, project);
         for (PyTargetExpression variable : variables) {
             String qName = variable.getQualifiedName();
@@ -75,9 +86,9 @@ public class PythonResolver {
 
     @Nullable
     public static PyClass findClass(@NotNull String name, @NotNull Project project) {
-        if (!hasPython(project)) {
-            return null;
-        }
+//        if (!hasPython(project)) {
+//            return null;
+//        }
         String shortName = getShortName(name);
         Collection<PyClass> classes = safeFindClass(shortName, project);
         PyClass matchedByName = null;
@@ -136,34 +147,34 @@ public class PythonResolver {
         return pos > 0 ? name.substring(pos + 1) : name;
     }
 
-    private static synchronized boolean hasPython(Project project) {
-        if (hasPython == null) {
-            hasPython = detectPython(project);
-        }
-        return hasPython;
-    }
-
-    private static boolean detectPython(Project project) {
-        if (PlatformUtils.isPyCharm()) {
-            return true;
-        } else {
-            String pluginId = PlatformUtils.isCommunityEdition() ? PYTHON_PLUGIN_CE : PYTHON_PLUGIN_U;
-            PluginId pythonPluginId = PluginId.getId(pluginId);
-            IdeaPluginDescriptor pythonPlugin = PluginManagerCore.getPlugin(pythonPluginId);
-            if (pythonPlugin != null && pythonPlugin.isEnabled()) {
-                debug(project, String.format("python support enabled by '%s'", pluginId));
-                return true;
-            }
-            debug(project, String.format("no python support found, '%s' is not present/enabled.", pluginId));
-            if (PlatformUtils.isIntelliJ()) {
-                Notifications.Bus.notify(new Notification("intellibot.python",
-                        RobotBundle.message("plugin.python.missing.title"),
-                        RobotBundle.message("plugin.python.missing"),
-                        NotificationType.WARNING));
-            }
-            return false;
-        }
-    }
+//    private static synchronized boolean hasPython(Project project) {
+//        if (hasPython == null) {
+//            hasPython = detectPython(project);
+//        }
+//        return hasPython;
+//    }
+//
+//    private static boolean detectPython(Project project) {
+//        if (PlatformUtils.isPyCharm()) {
+//            return true;
+//        } else {
+//            String pluginId = PlatformUtils.isCommunityEdition() ? PYTHON_PLUGIN_CE : PYTHON_PLUGIN_U;
+//            PluginId pythonPluginId = PluginId.getId(pluginId);
+//            IdeaPluginDescriptor pythonPlugin = PluginManagerCore.getPlugin(pythonPluginId);
+//            if (pythonPlugin != null && pythonPlugin.isEnabled()) {
+//                debug(project, String.format("python support enabled by '%s'", pluginId));
+//                return true;
+//            }
+//            debug(project, String.format("no python support found, '%s' is not present/enabled.", pluginId));
+//            if (PlatformUtils.isIntelliJ()) {
+//                Notifications.Bus.notify(new Notification("intellibot.python",
+//                        RobotBundle.message("plugin.python.missing.title"),
+//                        RobotBundle.message("plugin.python.missing"),
+//                        NotificationType.WARNING));
+//            }
+//            return false;
+//        }
+//    }
 
     private static void debug(Project project, String message) {
         if (RobotOptionsProvider.getInstance(project).isDebug()) {
