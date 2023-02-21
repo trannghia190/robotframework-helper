@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+## [1.2.1]
+### Fixed
+- Fix run testcase contain special chars in name
+
 ## [1.2.0]
 ### Added
 - Refactoring variables and keywords

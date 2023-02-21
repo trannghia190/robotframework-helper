@@ -10,10 +10,10 @@
     <depends>com.intellij.modules.python</depends>
     <!-- Ultimate -->
     <!--suppress PluginXmlValidity -->
-    <depends optional="true">Pythonid</depends>
+    <depends optional="true" config-file="pythonId-config.xml">Pythonid</depends>
     <!-- Community Edition -->
     <!--suppress PluginXmlValidity -->
-    <depends optional="true">PythonCore</depends>
+    <depends optional="true" config-file="pythonCore-config.xml">PythonCore</depends>
 
 
     <depends optional="true" config-file="myPluginId-robotRunner.xml">com.github.rey5137.robot-runner-plugin</depends>
