@@ -38,8 +38,18 @@ public class KeywordDefinitionImpl extends RobotPsiElementBase implements Keywor
     private Pattern namespacePattern;
     private Boolean embedded;
 
+    private PsiElement keywordRef;
+
     public KeywordDefinitionImpl(@NotNull final ASTNode node) {
         super(node);
+    }
+
+    public PsiElement getKeywordRef(){
+        return keywordRef;
+    }
+
+    public void setKeywordRef(PsiElement element){
+        this.keywordRef = element;
     }
 
     @NotNull

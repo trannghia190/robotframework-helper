@@ -1,4 +1,13 @@
-## [Unreleased]
+## [1.2.2]
+### Added
+- Add run suite line marker
+- Add run for multiple profile
+- Add output config
+- Quick open log file: Add open in browser button in running console toolbar
+- Run with tag
+### Fixed
+- Fix for not show line marker for more than one test case heading
+- Fix ElementAccessException
 
 ## [1.2.1]
 ### Fixed

@@ -9,7 +9,6 @@ import com.github.nghiatm.robotframeworkplugin.psi.util.ReservedVariable;
 import com.github.nghiatm.robotframeworkplugin.psi.util.ReservedVariableScope;
 import com.intellij.util.Processor;
 import com.jetbrains.python.psi.PyClass;
-import com.jetbrains.python.psi.PyFunction;
 import com.jetbrains.python.psi.PyTargetExpression;
 import org.jetbrains.annotations.NotNull;
 
@@ -42,36 +41,37 @@ public abstract class RobotPythonWrapper {
     }
 
     protected static void addDefinedKeywords(@NotNull PyClass pythonClass, @NotNull final String namespace, @NotNull final Collection<DefinedKeyword> results) {
-        pythonClass.visitMethods(
-                new Processor<PyFunction>() {
-
-                    @Override
-                    public boolean process(PyFunction function) {
+        try{
+            pythonClass.visitMethods(
+                    function -> {
                         String keyword = PythonParser.keywordName(function);
                         if (keyword != null) {
                             // Get info from @keyword
                             results.add(new KeywordDto(function, namespace, keyword, PythonParser.keywordHasArguments(function)));
                         }
                         return true;
-                    }
-                },
-                true,
-                null
-        );
-        pythonClass.visitClassAttributes(
-                new Processor<PyTargetExpression>() {
+                    },
+                    true,
+                    null
+            );
+        }catch (Exception e){
+            e.printStackTrace();
+        }
 
-                    @Override
-                    public boolean process(PyTargetExpression expression) {
+        try {
+            pythonClass.visitClassAttributes(
+                    expression -> {
                         String keyword = PythonParser.keywordName(expression);
                         if (keyword != null) {
                             results.add(new KeywordDto(expression, namespace, keyword, false));
                         }
                         return true;
-                    }
-                },
-                true,
-                null
-        );
+                    },
+                    true,
+                    null
+            );
+        }catch (Exception e){
+            e.printStackTrace();
+        }
     }
 }

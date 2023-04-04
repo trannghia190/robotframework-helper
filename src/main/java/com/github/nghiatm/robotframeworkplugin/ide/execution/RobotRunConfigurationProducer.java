@@ -19,6 +19,7 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.Collection;
 
+@Deprecated
 public class RobotRunConfigurationProducer extends LazyRunConfigurationProducer<PythonRunConfiguration> {
 
     @Override

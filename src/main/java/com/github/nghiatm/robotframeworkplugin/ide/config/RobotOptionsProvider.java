@@ -10,7 +10,7 @@ import com.intellij.openapi.components.StoragePathMacros;
 import com.intellij.openapi.project.Project;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -39,9 +39,14 @@ public class RobotOptionsProvider implements PersistentStateComponent<RobotOptio
         public boolean inlineVariableSearch = false;
         public boolean searchChildKeywords = true;
         public boolean expandSuperSpaces = true;
-        public Map<String, String> execVariables = new HashMap<>();
-        public Map<String, String> replacementVariables = new HashMap<>();
+        public String outputDir = "";
+        public Map<String, String> execVariables = new LinkedHashMap<>();
+        public Map<String, String> replacementVariables = new LinkedHashMap<>();
+        public Map<String, String> execParamsTemplate = new LinkedHashMap<>();
 
+        public State(){
+            execParamsTemplate.put("default", "-v browser:chrome");
+        }
     }
 
     private final State state = new State();
@@ -67,6 +72,16 @@ public class RobotOptionsProvider implements PersistentStateComponent<RobotOptio
         this.state.replacementVariables = state.replacementVariables;
         this.state.searchChildKeywords = state.searchChildKeywords;
         this.state.expandSuperSpaces = state.expandSuperSpaces;
+        this.state.execParamsTemplate = state.execParamsTemplate;
+        this.state.outputDir = state.outputDir;
+    }
+
+    public void setOutputDir(String dir){
+        this.state.outputDir = dir;
+    }
+
+    public String getOutputDir(){
+        return this.state.outputDir;
     }
 
     public void setExpandSuperSpaces(boolean expandSuperSpaces){
@@ -98,6 +113,14 @@ public class RobotOptionsProvider implements PersistentStateComponent<RobotOptio
 
     public Map<String, String> getExecVariables(){
         return this.state.execVariables;
+    }
+
+    public void setExecParamsTemplate(Map<String, String> template){
+        this.state.execParamsTemplate = template;
+    }
+
+    public Map<String, String> getExecParamsTemplate(){
+        return this.state.execParamsTemplate;
     }
 
     public boolean searchChildKeywords() {

@@ -145,4 +145,23 @@
                                   implementationClass="com.github.nghiatm.robotframeworkplugin.ide.execution.RobotRunLineMarkerProvider"/>
 
     </extensions>
+    <actions>
+        <action id="com.github.nghiatm.robotframeworkplugin.ide.action.RunTestCaseAction"
+                class="com.github.nghiatm.robotframeworkplugin.ide.action.RunTestCaseAction"
+                text="Run For Selection"
+                icon="AllIcons.Actions.Execute"
+        >
+            <keyboard-shortcut keymap="$default" first-keystroke="shift meta R"/>
+            <add-to-group  group-id="RunContextGroupInner" anchor="first"/>
+
+        </action>
+
+
+        <group id="com.github.nghiatm.robotframeworkplugin.ide.action.RunActionGroup"
+               class="com.github.nghiatm.robotframeworkplugin.ide.action.RunActionGroup" text="More Run ...">
+            <add-to-group group-id="RunContextGroupInner"
+                          relative-to-action="com.github.nghiatm.robotframeworkplugin.ide.action.RunTestCaseAction"
+                          anchor="after"/>
+        </group>
+    </actions>
 </idea-plugin>

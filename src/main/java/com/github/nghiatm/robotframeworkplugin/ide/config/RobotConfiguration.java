@@ -12,7 +12,7 @@ import org.jetbrains.annotations.Nullable;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableModel;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -36,6 +36,9 @@ public class RobotConfiguration implements SearchableConfigurable, Configurable.
     private JCheckBox expandSuperSpaces;
     private JTable replacementVariables;
     private JButton addReplacementVarBtn;
+    private JTable paramTemplatesTbl;
+    private JButton addTemplateBtn;
+    private JTextField txtOutputDir;
 
     public RobotConfiguration() {
         this.provider = getOptionProvider();
@@ -83,6 +86,9 @@ public class RobotConfiguration implements SearchableConfigurable, Configurable.
 
         this.replacementVariables.setEnabled(true);
         this.addReplacementVarBtn.addActionListener(e -> ((DefaultTableModel)replacementVariables.getModel()).addRow(new String[]{"",""}));
+
+        this.paramTemplatesTbl.setEnabled(true);
+        this.addTemplateBtn.addActionListener(e -> ((DefaultTableModel)paramTemplatesTbl.getModel()).addRow(new String[]{"",""}));
         return this.panel;
     }
 
@@ -96,8 +102,10 @@ public class RobotConfiguration implements SearchableConfigurable, Configurable.
                     provider.inlineVariableSearch() != this.inlineVariableSearch.isSelected()||
                     provider.getExecVariables().size() != this.execVariablesTable.getRowCount() || isVariablesChange(provider.getExecVariables(), this.execVariablesTable.getModel()) ||
                     provider.getReplacementVariables().size() != this.replacementVariables.getRowCount() || isVariablesChange(provider.getReplacementVariables(), this.replacementVariables.getModel()) ||
+                    provider.getExecParamsTemplate().size() != this.paramTemplatesTbl.getRowCount() || isVariablesChange(provider.getExecParamsTemplate(), this.paramTemplatesTbl.getModel()) ||
                     provider.searchChildKeywords() != this.searchChildKeywords.isSelected() ||
-                    provider.expandSuperSpaces() != this.expandSuperSpaces.isSelected()
+                    provider.expandSuperSpaces() != this.expandSuperSpaces.isSelected() ||
+                    provider.getOutputDir() != this.txtOutputDir.getText()
                     ;
         } else {
             return false;
@@ -132,9 +140,11 @@ public class RobotConfiguration implements SearchableConfigurable, Configurable.
             provider.setCapitalizeKeywords(this.capitalizeKeywords.isSelected());
             provider.setInlineVariableSearch(this.inlineVariableSearch.isSelected());
             provider.setSearchChildKeywords(this.searchChildKeywords.isSelected());
+            provider.setOutputDir(this.txtOutputDir.getText().trim());
 
             provider.setExecVariables(getMapDataFromTable(this.execVariablesTable));
             provider.setReplacementVariables(getMapDataFromTable(this.replacementVariables));
+            provider.setExecParamsTemplate(getMapDataFromTable(this.paramTemplatesTbl));
         }
     }
 
@@ -142,7 +152,7 @@ public class RobotConfiguration implements SearchableConfigurable, Configurable.
     private Map<String, String> getMapDataFromTable(JTable table) {
         int rowCount = table.getRowCount();
         TableModel tableModel = table.getModel();
-        Map<String, String> variables = new HashMap<>();
+        Map<String, String> variables = new LinkedHashMap<>();
         for(int i=0; i<rowCount;i++) {
             String key = (String) tableModel.getValueAt(i, 0);
             String value = (String) tableModel.getValueAt(i, 1);
@@ -162,9 +172,11 @@ public class RobotConfiguration implements SearchableConfigurable, Configurable.
             this.inlineVariableSearch.setSelected(provider.inlineVariableSearch());
             this.searchChildKeywords.setSelected(provider.searchChildKeywords());
             this.expandSuperSpaces.setSelected(provider.expandSuperSpaces());
+            this.txtOutputDir.setText(provider.getOutputDir());
 
             this.execVariablesTable.setModel(createKVModelFromMap(provider.getExecVariables()));
             this.replacementVariables.setModel(createKVModelFromMap(provider.getReplacementVariables()));
+            this.paramTemplatesTbl.setModel(createKVModelFromMap(provider.getExecParamsTemplate()));
 
         }
     }

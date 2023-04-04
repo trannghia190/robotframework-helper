@@ -7,21 +7,37 @@ import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashSet;
+import java.util.List;
 
 public class RobotUtil {
 
     public static Collection<DefinedKeyword> getTestCasesFromElement(@NotNull PsiElement element) {
         PsiFile psiFile = element.getContainingFile();
         if (psiFile instanceof RobotFileImpl) {
+            List<DefinedKeyword> definedKeywords = new ArrayList<>();
             for(Heading heading: ((RobotFileImpl) psiFile).getHeadings()) {
                 if (heading.containsTestCases()) {
-                    return heading.getTestCases();
+                    definedKeywords.addAll(heading.getTestCases()) ;
                 }
             }
+            return definedKeywords;
         }
         return new LinkedHashSet<>();
+    }
+
+    public static boolean isTestCaseChildren(PsiElement element){
+        PsiElement parent= element.getParent();
+        if(parent != null && element.getText().trim().toLowerCase().startsWith("*** test case")
+                || element.getText().trim().toLowerCase().startsWith("*** task")){
+            return true;
+        }else if(parent == null) {
+            return false;
+        }else {
+            return isTestCaseChildren(parent);
+        }
     }
 
 }

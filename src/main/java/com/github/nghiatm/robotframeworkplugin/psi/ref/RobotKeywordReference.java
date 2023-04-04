@@ -1,5 +1,6 @@
 package com.github.nghiatm.robotframeworkplugin.psi.ref;
 
+import com.github.nghiatm.robotframeworkplugin.psi.element.KeywordDefinitionImpl;
 import com.github.nghiatm.robotframeworkplugin.psi.element.KeywordInvokable;
 import com.github.nghiatm.robotframeworkplugin.psi.util.PerformanceCollector;
 import com.github.nghiatm.robotframeworkplugin.psi.util.PerformanceEntity;
@@ -26,6 +27,9 @@ public class RobotKeywordReference extends PsiReferenceBase<KeywordInvokable> {
         // TODO: potentially unsafe cast
         PerformanceCollector debug = new PerformanceCollector((PerformanceEntity) element, "resolve");
         PsiElement results = ResolverUtils.resolveKeywordFromFile(keyword, element.getContainingFile());
+        if(results instanceof KeywordDefinitionImpl){
+            ((KeywordDefinitionImpl) results).setKeywordRef(element);
+        }
         debug.complete();
         return results;
     }

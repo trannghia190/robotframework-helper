@@ -10,11 +10,7 @@ import com.intellij.execution.Location;
 import com.intellij.execution.actions.ConfigurationContext;
 import com.intellij.execution.actions.LazyRunConfigurationProducer;
 import com.intellij.execution.configurations.ConfigurationFactory;
-import com.intellij.execution.configurations.ConfigurationTypeUtil;
 import com.intellij.execution.configurations.RunConfiguration;
-import com.intellij.ide.plugins.IdeaPluginDescriptor;
-import com.intellij.ide.plugins.PluginManager;
-import com.intellij.openapi.extensions.PluginId;
 import com.intellij.openapi.projectRoots.Sdk;
 import com.intellij.openapi.roots.ProjectRootManager;
 import com.intellij.openapi.util.Ref;
@@ -38,10 +34,10 @@ public class RobotRunnerConfigurationProducer extends LazyRunConfigurationProduc
 
     private boolean isRobotRunnerPluginEnabled = false;
     public RobotRunnerConfigurationProducer() {
-        IdeaPluginDescriptor plugin =PluginManager.getInstance().findEnabledPlugin(PluginId.getId("com.github.rey5137.robot-runner-plugin"));
-        if(plugin != null && plugin.isEnabled()){
-            isRobotRunnerPluginEnabled = true;
-        }
+//        IdeaPluginDescriptor plugin =PluginManager.getInstance().findEnabledPlugin(PluginId.getId("com.github.rey5137.robot-runner-plugin"));
+//        if(plugin != null && plugin.isEnabled()){
+//            isRobotRunnerPluginEnabled = true;
+//        }
     }
 
     @Override
@@ -50,7 +46,10 @@ public class RobotRunnerConfigurationProducer extends LazyRunConfigurationProduc
                                                     @NotNull Ref<PsiElement> sourceElement) {
         if (isValidRobotExecutableScript(context)) {
             Map<String, String> variables = RobotOptionsProvider.getInstance(context.getProject()).getExecVariables();
+            Map<String, String> templates = RobotOptionsProvider.getInstance(context.getProject()).getExecParamsTemplate();
+
             if(isRobotRunnerPluginEnabled){
+                //deprecated: Not support Robot Runner anymore
                 RobotRunConfiguration runConfig = (RobotRunConfiguration) runConfigObj;
                 runConfig.setName(getRunDisplayName(context));
                 runConfig.getOptions().setTestNames(Arrays.asList(StringUtils.isEmpty(getTestCaseName(context))?"*":getTestCaseName(context)));
@@ -69,7 +68,7 @@ public class RobotRunnerConfigurationProducer extends LazyRunConfigurationProduc
                 return true;
             } else {
                 PythonRunConfiguration runConfig = (PythonRunConfiguration) runConfigObj;
-                String runParam = getRunParameters(context, variables, sourceElement);
+                String runParam = getRunParameters(context, variables, templates, sourceElement);
                 runConfig.setUseModuleSdk(false);
                 runConfig.setModuleMode(true);
                 runConfig.setScriptName("robot.run");
@@ -89,8 +88,19 @@ public class RobotRunnerConfigurationProducer extends LazyRunConfigurationProduc
     }
 
     @NotNull
-    private static String getRunParameters(ConfigurationContext context, Map<String, String> variables, @NotNull Ref<PsiElement> sourceElement) {
+    private static String getRunParameters(ConfigurationContext context, Map<String, String> variables, Map<String, String> templates, @NotNull Ref<PsiElement> sourceElement) {
         String variableString = "";
+        //add output dir
+        String outputDir = RobotOptionsProvider.getInstance(context.getProject()).getOutputDir();
+        if(StringUtils.isNotBlank(outputDir)){
+            variableString += " --outputdir "+ outputDir;
+        }
+
+        if (templates.size() >= 1){
+            Map.Entry<String,String> entry = templates.entrySet().iterator().next();
+            String value = entry.getValue();
+            variableString += " " + value;
+        }
         for(Map.Entry<String, String> entry : variables.entrySet()){
             variableString += " --variable " + entry.getKey() +":"+entry.getValue();
         }
@@ -175,15 +185,18 @@ public class RobotRunnerConfigurationProducer extends LazyRunConfigurationProduc
     private static String getTestCaseName(@NotNull ConfigurationContext context) {
         Location<?> location = context.getLocation();
         if (location != null) {
-            String keywordName = getKeywordNameFromAnyElement(location.getPsiElement());
-            int wildCardPosition = getWildcardCharacterPosition(keywordName);
-            if (wildCardPosition>0){
-//                keywordName = keywordName.split("-")[0]+"*";
-                keywordName = keywordName.substring(0, wildCardPosition-1)+"*";
-            }
-            return keywordName;
+            return getTestCaseName(location.getPsiElement());
         }
         return "";
+    }
+
+    public static String getTestCaseName(PsiElement element){
+        String keywordName = getKeywordNameFromAnyElement(element);
+        int wildCardPosition = getWildcardCharacterPosition(keywordName);
+        if (wildCardPosition>0){
+            keywordName = keywordName.substring(0, wildCardPosition-1)+"*";
+        }
+        return keywordName;
     }
 
     private static int getWildcardCharacterPosition(String text){
@@ -199,7 +212,7 @@ public class RobotRunnerConfigurationProducer extends LazyRunConfigurationProduc
     }
 
     @NotNull
-    private static String getKeywordNameFromAnyElement(PsiElement element) {
+    public static String getKeywordNameFromAnyElement(PsiElement element) {
         while (true) {
             if (element instanceof KeywordDefinitionImpl) {
                 return ((KeywordDefinitionImpl) element).getKeywordName();
@@ -215,11 +228,11 @@ public class RobotRunnerConfigurationProducer extends LazyRunConfigurationProduc
     @NotNull
     @Override
     public ConfigurationFactory getConfigurationFactory() {
-        if(isRobotRunnerPluginEnabled ){
-            return ConfigurationTypeUtil.findConfigurationType("robot-runner").getConfigurationFactories()[0];
-        }else{
+//        if(isRobotRunnerPluginEnabled ){
+//            return ConfigurationTypeUtil.findConfigurationType("robot-runner").getConfigurationFactories()[0];
+//        }else{
             return PythonConfigurationType.getInstance().getConfigurationFactories()[0];
-        }
+//        }
 
     }
 }
