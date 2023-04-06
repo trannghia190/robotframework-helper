@@ -23,12 +23,11 @@
 
         <projectConfigurable groupId="language"
                              instance="com.github.nghiatm.robotframeworkplugin.ide.config.RobotConfiguration"/>
-        <projectService
+        <applicationService
                 serviceImplementation="com.github.nghiatm.robotframeworkplugin.ide.config.RobotOptionsProvider"/>
         <projectService serviceImplementation="com.github.nghiatm.robotframeworkplugin.psi.RobotProjectData" />
         <typedHandler implementation="com.github.nghiatm.robotframeworkplugin.ide.RobotTypedHandlerDelegate"/>
 
-<!--        <fileTypeFactory implementation="com.github.nghiatm.robotframeworkplugin.psi.RobotFileTypeHandler"/>-->
         <fileType name="Robot Feature"
                   implementationClass="com.github.nghiatm.robotframeworkplugin.psi.RobotFeatureFileType"
                   fieldName="INSTANCE"
@@ -46,6 +45,7 @@
                                 implementationClass="com.github.nghiatm.robotframeworkplugin.ide.RobotCompletionContributor"/>
         <lang.findUsagesProvider language="Robot"
                                  implementationClass="com.github.nghiatm.robotframeworkplugin.ide.usage.RobotFindUsagesProvider"/>
+        <usageTypeProvider implementation="com.github.nghiatm.robotframeworkplugin.ide.usage.RobotUsageTypeProvider"/>
         <fileStructureGroupRuleProvider
                 implementation="com.github.nghiatm.robotframeworkplugin.ide.usage.RobotKeywordGroupingRuleProvider"/>
         <referencesSearch
@@ -158,10 +158,14 @@
 
 
         <group id="com.github.nghiatm.robotframeworkplugin.ide.action.RunActionGroup"
-               class="com.github.nghiatm.robotframeworkplugin.ide.action.RunActionGroup" text="More Run ...">
+               class="com.github.nghiatm.robotframeworkplugin.ide.action.RunActionGroup"
+               text="More Run ..."
+               popup="true"
+        >
             <add-to-group group-id="RunContextGroupInner"
                           relative-to-action="com.github.nghiatm.robotframeworkplugin.ide.action.RunTestCaseAction"
                           anchor="after"/>
+
         </group>
     </actions>
 </idea-plugin>

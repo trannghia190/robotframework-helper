@@ -80,8 +80,4 @@ public class RunActionGroup extends ActionGroup {
         e.getPresentation().setEnabledAndVisible(false);
     }
 
-    @Override
-    public boolean isPopup() {
-        return true;
-    }
 }

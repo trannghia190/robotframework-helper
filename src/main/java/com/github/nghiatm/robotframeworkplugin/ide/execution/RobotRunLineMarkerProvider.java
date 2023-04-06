@@ -6,18 +6,28 @@ import com.github.nghiatm.robotframeworkplugin.psi.RobotFeatureFileType;
 import com.github.nghiatm.robotframeworkplugin.psi.element.DefinedKeyword;
 import com.github.nghiatm.robotframeworkplugin.psi.element.KeywordDefinitionImpl;
 import com.github.nghiatm.robotframeworkplugin.psi.util.RobotUtil;
+import com.intellij.codeInsight.daemon.DaemonCodeAnalyzer;
 import com.intellij.execution.lineMarker.ExecutorAction;
 import com.intellij.execution.lineMarker.RunLineMarkerContributor;
 import com.intellij.icons.AllIcons;
 import com.intellij.openapi.actionSystem.AnAction;
+import com.intellij.openapi.fileEditor.FileEditorManager;
+import com.intellij.openapi.fileEditor.TextEditor;
+import com.intellij.openapi.project.Project;
+import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiElement;
+import com.intellij.psi.PsiFile;
+import com.intellij.psi.PsiManager;
 import com.intellij.psi.impl.source.tree.LeafElement;
 import org.apache.commons.lang.ArrayUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Arrays;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 import static com.intellij.openapi.util.text.StringUtil.join;
 import static com.intellij.util.containers.ContainerUtil.mapNotNull;
@@ -58,6 +68,11 @@ public class RobotRunLineMarkerProvider extends RunLineMarkerContributor {
     }
 
     private AnAction[] getCustomActions(PsiElement element){
+
+        RobotOptionsProvider.getInstance(element.getProject()).setStateChangeListner(() -> {
+            Project project = element.getProject();
+            refreshAllLineMarkers(project);
+        });
         Map<String, String> templates = RobotOptionsProvider.getInstance(element.getProject()).getExecParamsTemplate();
         AnAction[] anActions = new AnAction[templates.size()];
         int index = 0;
@@ -69,6 +84,26 @@ public class RobotRunLineMarkerProvider extends RunLineMarkerContributor {
             index++;
         }
         return anActions;
+    }
+
+    public static void refreshAllLineMarkers(Project project) {
+        // Get all opened files in the editor
+        FileEditorManager fileEditorManager = FileEditorManager.getInstance(project);
+        List<TextEditor> textEditors = Arrays.asList(fileEditorManager.getAllEditors())
+                .stream()
+                .filter(TextEditor.class::isInstance)
+                .map(TextEditor.class::cast)
+                .collect(Collectors.toList());
+
+        for (TextEditor textEditor : textEditors) {
+            VirtualFile virtualFile = textEditor.getFile();
+            if (virtualFile != null) {
+                PsiFile psiFile = PsiManager.getInstance(project).findFile(virtualFile);
+                if (psiFile != null) {
+                    DaemonCodeAnalyzer.getInstance(project).restart(psiFile);
+                }
+            }
+        }
     }
 
 }

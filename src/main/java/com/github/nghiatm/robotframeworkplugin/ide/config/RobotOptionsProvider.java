@@ -1,12 +1,12 @@
 package com.github.nghiatm.robotframeworkplugin.ide.config;
 
+import com.github.nghiatm.robotframeworkplugin.ide.listener.StateChangeListner;
 import com.intellij.notification.NotificationDisplayType;
 import com.intellij.notification.NotificationsConfiguration;
 import com.intellij.openapi.components.PersistentStateComponent;
 import com.intellij.openapi.components.ServiceManager;
 import com.intellij.openapi.components.State;
 import com.intellij.openapi.components.Storage;
-import com.intellij.openapi.components.StoragePathMacros;
 import com.intellij.openapi.project.Project;
 import org.jetbrains.annotations.Nullable;
 
@@ -20,7 +20,7 @@ import java.util.Map;
 @State(
         name = "RobotOptionsProvider",
         storages = {
-                @Storage(value = StoragePathMacros.WORKSPACE_FILE)
+                @Storage(value = "robot_helper.xml")
         }
 )
 public class RobotOptionsProvider implements PersistentStateComponent<RobotOptionsProvider.State> {
@@ -51,14 +51,24 @@ public class RobotOptionsProvider implements PersistentStateComponent<RobotOptio
 
     private final State state = new State();
 
+    private StateChangeListner stateChangeListner;
+
     public static RobotOptionsProvider getInstance(Project project) {
-        return ServiceManager.getService(project, RobotOptionsProvider.class);
+        return ServiceManager.getService(RobotOptionsProvider.class);
     }
+
 
     @Nullable
     @Override
     public State getState() {
+        if(stateChangeListner!=null){
+            stateChangeListner.onStateChange();
+        }
         return this.state;
+    }
+
+    public void setStateChangeListner(StateChangeListner listner){
+        this.stateChangeListner = listner;
     }
 
     @Override

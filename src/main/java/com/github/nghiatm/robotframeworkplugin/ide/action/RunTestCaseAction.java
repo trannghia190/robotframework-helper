@@ -7,12 +7,11 @@ import com.intellij.execution.Executor;
 import com.intellij.execution.ExecutorRegistry;
 import com.intellij.execution.RunManager;
 import com.intellij.execution.RunnerAndConfigurationSettings;
-import com.intellij.execution.RunnerRegistry;
 import com.intellij.execution.executors.DefaultRunExecutor;
+import com.intellij.execution.runners.ExecutionEnvironment;
 import com.intellij.execution.runners.ExecutionEnvironmentBuilder;
 import com.intellij.execution.runners.ProgramRunner;
 import com.intellij.execution.ui.ConsoleView;
-import com.intellij.execution.ui.RunContentDescriptor;
 import com.intellij.icons.AllIcons;
 import com.intellij.openapi.actionSystem.ActionManager;
 import com.intellij.openapi.actionSystem.ActionToolbar;
@@ -146,21 +145,20 @@ public class RunTestCaseAction extends AnAction {
                         // Get the runner and execute the configuration
                         Executor executor = ExecutorRegistry.getInstance().getExecutorById(DefaultRunExecutor.EXECUTOR_ID);
                         ExecutionEnvironmentBuilder environmentBuilder = ExecutionEnvironmentBuilder.create(executor, runConfig);
-                        ProgramRunner runner = RunnerRegistry.getInstance().getRunner(executor.getId(), runConfig);
-                        runner.execute(environmentBuilder.build(), new ProgramRunner.Callback() {
-                            @Override
-                            public void processStarted(RunContentDescriptor descriptor) {
-                                ConsoleView consoleView = (ConsoleView) descriptor.getExecutionConsole();
-                                JComponent consoleComponent = consoleView.getComponent();
-                                DefaultActionGroup actionGroup = new DefaultActionGroup();
-                                actionGroup.add(new ShowResultAction());
-                                ActionToolbar actionToolbar = ActionManager.getInstance().createActionToolbar("MyToolbar", actionGroup, true);
-                                consoleComponent.add(actionToolbar.getComponent(), BorderLayout.PAGE_START);
-                                consoleComponent.revalidate();
-                                consoleComponent.repaint();
+                        ProgramRunner runner = ProgramRunner.getRunner(executor.getId(), runConfig);
+                        ExecutionEnvironment environment = environmentBuilder.build();
+                        environment.setCallback(descriptor -> {
+                            ConsoleView consoleView = (ConsoleView) descriptor.getExecutionConsole();
+                            JComponent consoleComponent = consoleView.getComponent();
+                            DefaultActionGroup actionGroup = new DefaultActionGroup();
+                            actionGroup.add(new ShowResultAction());
+                            ActionToolbar actionToolbar = ActionManager.getInstance().createActionToolbar("MyToolbar", actionGroup, true);
+                            consoleComponent.add(actionToolbar.getComponent(), BorderLayout.PAGE_START);
+                            consoleComponent.revalidate();
+                            consoleComponent.repaint();
 
-                            }
                         });
+                        runner.execute(environment);
                     } catch (Exception ex) {
                         ex.printStackTrace();
                     }

@@ -1,8 +1,8 @@
 package com.github.nghiatm.robotframeworkplugin.psi;
 
 import com.intellij.lexer.LexerBase;
+import com.intellij.openapi.util.text.Strings;
 import com.intellij.psi.tree.IElementType;
-import com.intellij.util.ArrayUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -27,7 +27,7 @@ public class RobotLexer extends LexerBase {
     // we might run into max int issues at some point
     private static final int RATE = 12; // this should always be the last state + 1
     private final RobotKeywordProvider keywordProvider;
-    private CharSequence buffer = ArrayUtil.EMPTY_CHAR_SEQUENCE;
+    private CharSequence buffer = Strings.EMPTY_CHAR_SEQUENCE ;
     private int startOffset;
     private int endOffset;
     private int position;
