@@ -5,6 +5,8 @@
 - Add output config
 - Quick open log file: Add open in browser button in running console toolbar
 - Run with tag
+### Changed
+- Store config at application level (**Will lose old configurations**)
 ### Fixed
 - Fix for not show line marker for more than one test case heading
 - Fix ElementAccessException

@@ -2,8 +2,6 @@
 <!-- Plugin description -->
 Robot Framework Plugin for PyCharm.
 
-Forked from https://github.com/mtrubs/intellibot
-
 
 ## Installation
 * Install from Jetbrains Marketplace https://plugins.jetbrains.com/plugin/21066-robotframework-helper
