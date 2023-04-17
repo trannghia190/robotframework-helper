@@ -4,6 +4,7 @@ Robot Framework Plugin for PyCharm.
 
 
 ## Installation
+* Remove/disable other plugin which have same features before install to prevent conflict.
 * Install from Jetbrains Marketplace https://plugins.jetbrains.com/plugin/21066-robotframework-helper
 
 ## Features
