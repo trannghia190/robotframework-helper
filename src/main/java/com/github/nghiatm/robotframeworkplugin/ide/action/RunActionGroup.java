@@ -1,14 +1,16 @@
 package com.github.nghiatm.robotframeworkplugin.ide.action;
 
 import com.github.nghiatm.robotframeworkplugin.ide.config.RobotOptionsProvider;
+import com.github.nghiatm.robotframeworkplugin.psi.RobotFeatureFileType;
 import com.github.nghiatm.robotframeworkplugin.psi.element.KeywordDefinitionImpl;
-import com.intellij.openapi.actionSystem.ActionGroup;
 import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.actionSystem.AnActionEvent;
+import com.intellij.openapi.actionSystem.DefaultActionGroup;
 import com.intellij.openapi.actionSystem.LangDataKeys;
 import com.intellij.openapi.actionSystem.PlatformDataKeys;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.project.Project;
+import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiElement;
 import org.apache.commons.lang.StringUtils;
 import org.jetbrains.annotations.NotNull;
@@ -16,10 +18,12 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.Map;
 
+import static com.github.nghiatm.robotframeworkplugin.ide.action.PabotRunActionGroup.getDisplayName;
+import static com.github.nghiatm.robotframeworkplugin.ide.action.PabotRunActionGroup.isContainRobotFile;
 import static com.github.nghiatm.robotframeworkplugin.ide.execution.RobotRunnerConfigurationProducer.getTestCaseName;
 import static com.github.nghiatm.robotframeworkplugin.psi.util.RobotUtil.isTestCaseChildren;
 
-public class RunActionGroup extends ActionGroup {
+public class RunActionGroup extends DefaultActionGroup {
     @Override
     public AnAction @NotNull [] getChildren(@Nullable AnActionEvent e) {
         Project project = e.getProject();
@@ -44,6 +48,14 @@ public class RunActionGroup extends ActionGroup {
             e.getPresentation().setEnabledAndVisible(false);
             return;
         }
+
+        VirtualFile file = e.getData(PlatformDataKeys.VIRTUAL_FILE);
+        if (file != null && file.isDirectory() && isContainRobotFile(file)) {
+            e.getPresentation().setText("Run suite '" + getDisplayName(file.getNameWithoutExtension()) + "' ...");
+            e.getPresentation().setEnabledAndVisible(true);
+            return;
+        }
+
         Editor editor = e.getData(PlatformDataKeys.EDITOR);
         PsiElement element = e.getData(LangDataKeys.PSI_ELEMENT);
         if ( editor != null && element!= null ){
@@ -57,10 +69,7 @@ public class RunActionGroup extends ActionGroup {
                         isTestCaseChildren(element)
                 ){
                     String testName = StringUtils.isEmpty(getTestCaseName(element))?element.getContainingFile().getName().replace(".robot", ""):getTestCaseName(element);
-                    if(testName.length() > 18){
-                        testName = testName.substring(0, 18) + " ...";
-                    }
-                    e.getPresentation().setText("Run '" + testName + "' ...");
+                    e.getPresentation().setText("Run '" + getDisplayName(testName) + "' ...");
                     e.getPresentation().setEnabledAndVisible(true);
                     return;
                 }else if (element instanceof KeywordDefinitionImpl
@@ -68,14 +77,15 @@ public class RunActionGroup extends ActionGroup {
                         && isTestCaseChildren(((KeywordDefinitionImpl) element).getKeywordRef())
                 ){
                     String testName = getTestCaseName(((KeywordDefinitionImpl) element).getKeywordRef());
-                    if(testName.length() > 18){
-                        testName = testName.substring(0, 18) + " ...";
-                    }
-                    e.getPresentation().setText("Run '" + testName + "' ...");
+                    e.getPresentation().setText("Run '" + getDisplayName(testName) + "' ...");
                     e.getPresentation().setEnabledAndVisible(true);
                     return;
                 }
             }
+        }else if (file != null && file.exists() && file.getFileType() instanceof RobotFeatureFileType){
+            e.getPresentation().setText("Run suite '" + getDisplayName(file.getNameWithoutExtension()) + "' ...");
+            e.getPresentation().setEnabledAndVisible(true);
+            return;
         }
         e.getPresentation().setEnabledAndVisible(false);
     }

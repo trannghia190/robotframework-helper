@@ -1,3 +1,14 @@
+## [1.2.3.1]
+### Fixed
+- Fix config for pabot
+
+## [1.2.3]
+### Added
+- Support run with pabot
+- Add run action to project view context menu
+### Fixed
+- Fix some small bugs
+
 ## [1.2.2]
 ### Added
 - Add run suite line marker
@@ -11,7 +22,7 @@
 - Fix for not show line marker for more than one test case heading
 - Fix ElementAccessException
 
-## [1.2.1]
+## [1.2.0.1]
 ### Fixed
 - Fix run testcase contain special chars in name
 

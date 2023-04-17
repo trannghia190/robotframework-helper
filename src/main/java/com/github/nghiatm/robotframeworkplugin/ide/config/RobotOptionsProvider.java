@@ -43,6 +43,8 @@ public class RobotOptionsProvider implements PersistentStateComponent<RobotOptio
         public Map<String, String> execVariables = new LinkedHashMap<>();
         public Map<String, String> replacementVariables = new LinkedHashMap<>();
         public Map<String, String> execParamsTemplate = new LinkedHashMap<>();
+        public boolean isEnablePabot = false;
+        public Integer numberOfPabotProcessess = null;
 
         public State(){
             execParamsTemplate.put("default", "-v browser:chrome");
@@ -53,7 +55,12 @@ public class RobotOptionsProvider implements PersistentStateComponent<RobotOptio
 
     private StateChangeListner stateChangeListner;
 
+    @Deprecated
     public static RobotOptionsProvider getInstance(Project project) {
+        return getInstance();
+    }
+
+    public static RobotOptionsProvider getInstance() {
         return ServiceManager.getService(RobotOptionsProvider.class);
     }
 
@@ -84,6 +91,24 @@ public class RobotOptionsProvider implements PersistentStateComponent<RobotOptio
         this.state.expandSuperSpaces = state.expandSuperSpaces;
         this.state.execParamsTemplate = state.execParamsTemplate;
         this.state.outputDir = state.outputDir;
+        this.state.isEnablePabot = state.isEnablePabot;
+        this.state.numberOfPabotProcessess = state.numberOfPabotProcessess;
+    }
+
+    public void setNumberOfPabotProcess(Integer number){
+        this.state.numberOfPabotProcessess = number;
+    }
+
+    public Integer getNumberOfPabotProcess(){
+        return this.state.numberOfPabotProcessess;
+    }
+
+    public void setIsEnablePabot (boolean isEnablePabot){
+        this.state.isEnablePabot = isEnablePabot;
+    }
+
+    public boolean getIsEnablePabot (){
+        return this.state.isEnablePabot;
     }
 
     public void setOutputDir(String dir){

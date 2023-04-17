@@ -145,6 +145,7 @@
                                   implementationClass="com.github.nghiatm.robotframeworkplugin.ide.execution.RobotRunLineMarkerProvider"/>
 
     </extensions>
+
     <actions>
         <action id="com.github.nghiatm.robotframeworkplugin.ide.action.RunTestCaseAction"
                 class="com.github.nghiatm.robotframeworkplugin.ide.action.RunTestCaseAction"
@@ -165,7 +166,16 @@
             <add-to-group group-id="RunContextGroupInner"
                           relative-to-action="com.github.nghiatm.robotframeworkplugin.ide.action.RunTestCaseAction"
                           anchor="after"/>
+        </group>
 
+        <group id="com.github.nghiatm.robotframeworkplugin.ide.action.PabotRunActionGroup"
+               class="com.github.nghiatm.robotframeworkplugin.ide.action.PabotRunActionGroup"
+               text="[Pabot] More Run ..."
+               popup="true"
+        >
+            <add-to-group group-id="RunContextGroupInner"
+                          relative-to-action="com.github.nghiatm.robotframeworkplugin.ide.action.RunActionGroup"
+                          anchor="after"/>
         </group>
     </actions>
 </idea-plugin>

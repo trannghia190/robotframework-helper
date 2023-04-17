@@ -39,6 +39,8 @@ public class RobotConfiguration implements SearchableConfigurable, Configurable.
     private JTable paramTemplatesTbl;
     private JButton addTemplateBtn;
     private JTextField txtOutputDir;
+    private JCheckBox enablePabotRunCheckBox;
+    private JSpinner numberOfProcessesSpinner;
 
     public RobotConfiguration() {
         this.provider = getOptionProvider();
@@ -105,7 +107,9 @@ public class RobotConfiguration implements SearchableConfigurable, Configurable.
                     provider.getExecParamsTemplate().size() != this.paramTemplatesTbl.getRowCount() || isVariablesChange(provider.getExecParamsTemplate(), this.paramTemplatesTbl.getModel()) ||
                     provider.searchChildKeywords() != this.searchChildKeywords.isSelected() ||
                     provider.expandSuperSpaces() != this.expandSuperSpaces.isSelected() ||
-                    provider.getOutputDir() != this.txtOutputDir.getText()
+                    provider.getOutputDir() != this.txtOutputDir.getText() ||
+                    provider.getIsEnablePabot() != this.enablePabotRunCheckBox.isSelected() ||
+                    provider.getNumberOfPabotProcess() != this.numberOfProcessesSpinner.getValue()
                     ;
         } else {
             return false;
@@ -141,6 +145,9 @@ public class RobotConfiguration implements SearchableConfigurable, Configurable.
             provider.setInlineVariableSearch(this.inlineVariableSearch.isSelected());
             provider.setSearchChildKeywords(this.searchChildKeywords.isSelected());
             provider.setOutputDir(this.txtOutputDir.getText().trim());
+
+            provider.setIsEnablePabot(this.enablePabotRunCheckBox.isSelected());
+            provider.setNumberOfPabotProcess((Integer) (this.numberOfProcessesSpinner.getModel()).getValue());
 
             provider.setExecVariables(getMapDataFromTable(this.execVariablesTable));
             provider.setReplacementVariables(getMapDataFromTable(this.replacementVariables));
@@ -178,6 +185,9 @@ public class RobotConfiguration implements SearchableConfigurable, Configurable.
             this.replacementVariables.setModel(createKVModelFromMap(provider.getReplacementVariables()));
             this.paramTemplatesTbl.setModel(createKVModelFromMap(provider.getExecParamsTemplate()));
 
+            this.enablePabotRunCheckBox.setSelected(provider.getIsEnablePabot());
+            SpinnerModel spinnerModel = new SpinnerNumberModel(provider.getNumberOfPabotProcess()==null?3:provider.getNumberOfPabotProcess().intValue(), 1, 5, 1);
+            this.numberOfProcessesSpinner.setModel(spinnerModel);
         }
     }
 
