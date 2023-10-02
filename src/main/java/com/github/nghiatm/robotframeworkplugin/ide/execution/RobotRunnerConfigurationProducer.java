@@ -27,10 +27,11 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Arrays;
 import java.util.Collection;
-import java.util.List;
 import java.util.Map;
 
 public class RobotRunnerConfigurationProducer extends LazyRunConfigurationProducer<RunConfiguration> {
+
+    private static String[] SPECIAL_CHARS = new String[]{"[","]","?","*","\""};
 
     private boolean isRobotRunnerPluginEnabled = false;
     public RobotRunnerConfigurationProducer() {
@@ -200,15 +201,10 @@ public class RobotRunnerConfigurationProducer extends LazyRunConfigurationProduc
     }
 
     private static int getWildcardCharacterPosition(String text){
-        if(text.contains("[") || text.contains("]") || text.contains("?") || text.contains("*")){
-            int a = text.indexOf("[");
-            int b = text.indexOf("]");
-            int c = text.indexOf("?");
-            int d = text.indexOf("*");
-            List<Integer> list= Arrays.asList(a, b, c, d);
-            return list.stream().filter(value ->  value >0).min(Integer::compare).get();
-        }
-        return -1;
+        return Arrays.stream(SPECIAL_CHARS).filter(c -> text.contains(c))
+                .map(c -> text.indexOf(c))
+                .min(Integer::compare).orElse(-1);
+
     }
 
     @NotNull
