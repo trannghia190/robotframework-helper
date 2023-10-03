@@ -2,7 +2,6 @@ package com.github.nghiatm.robotframeworkplugin.ide.action;
 
 import com.github.nghiatm.robotframeworkplugin.ide.config.RobotOptionsProvider;
 import com.github.nghiatm.robotframeworkplugin.psi.RobotFeatureFileType;
-import com.github.nghiatm.robotframeworkplugin.psi.element.KeywordDefinitionImpl;
 import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.actionSystem.DefaultActionGroup;
@@ -13,14 +12,10 @@ import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiElement;
 import org.apache.commons.lang.BooleanUtils;
-import org.apache.commons.lang.StringUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Map;
-
-import static com.github.nghiatm.robotframeworkplugin.ide.execution.RobotRunnerConfigurationProducer.getTestCaseName;
-import static com.github.nghiatm.robotframeworkplugin.psi.util.RobotUtil.isTestCaseChildren;
 
 public class PabotRunActionGroup extends DefaultActionGroup {
     public static final int DISPLAY_TEXT_LENGTH = 18;
@@ -65,6 +60,12 @@ public class PabotRunActionGroup extends DefaultActionGroup {
             e.getPresentation().setEnabledAndVisible(false);
             return;
         }
+        VirtualFile[] files = e.getData(PlatformDataKeys.VIRTUAL_FILE_ARRAY);
+        if(files != null && files.length > 1){
+            e.getPresentation().setText("[Pabot] Run all ["+ files.length +"] suites ...");
+            e.getPresentation().setEnabledAndVisible(true);
+            return;
+        }
         VirtualFile file = e.getData(PlatformDataKeys.VIRTUAL_FILE);
         if (file != null && file.isDirectory() && isContainRobotFile(file)) {
             e.getPresentation().setText("[Pabot] Run suite '" + getDisplayName(file.getNameWithoutExtension()) + "' ...");
@@ -78,21 +79,6 @@ public class PabotRunActionGroup extends DefaultActionGroup {
             if(parentElement!=null){
                 if (parentElement.getText().trim().toLowerCase().startsWith("[tags]") ){
                     e.getPresentation().setText("[Pabot] Run with tag '" + element.getText() + "' ...");
-                    e.getPresentation().setEnabledAndVisible(true);
-                    return;
-                } else if(
-                        isTestCaseChildren(element)
-                ){
-                    String testName = StringUtils.isEmpty(getTestCaseName(element))?element.getContainingFile().getName().replace(".robot", ""):getTestCaseName(element);
-                    e.getPresentation().setText("[Pabot] Run '" + getDisplayName(testName) + "' ...");
-                    e.getPresentation().setEnabledAndVisible(true);
-                    return;
-                }else if (element instanceof KeywordDefinitionImpl
-                        && ((KeywordDefinitionImpl) element).getKeywordRef() != null
-                        && isTestCaseChildren(((KeywordDefinitionImpl) element).getKeywordRef())
-                ){
-                    String testName = getTestCaseName(((KeywordDefinitionImpl) element).getKeywordRef());
-                    e.getPresentation().setText("[Pabot] Run '" + getDisplayName(testName) + "' ...");
                     e.getPresentation().setEnabledAndVisible(true);
                     return;
                 }

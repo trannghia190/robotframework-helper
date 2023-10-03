@@ -34,7 +34,9 @@ import org.jetbrains.annotations.NotNull;
 
 import javax.swing.*;
 import java.awt.*;
+import java.util.Arrays;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 import static com.github.nghiatm.robotframeworkplugin.ide.action.PabotRunActionGroup.getDisplayName;
 import static com.github.nghiatm.robotframeworkplugin.ide.execution.RobotRunnerConfigurationProducer.getKeywordNameFromAnyElement;
@@ -83,6 +85,12 @@ public class PabotRunTestCaseAction extends AnAction {
 
     @Override
     public void update(AnActionEvent e) {
+        VirtualFile[] files = e.getData(PlatformDataKeys.VIRTUAL_FILE_ARRAY);
+        if(files != null && files.length > 1){
+            String filenames = Arrays.stream(files).map(f -> f.getNameWithoutExtension()).collect(Collectors.joining(" "));
+            enableAndShowAction(e, getDisplayName(filenames), "Pabot Run ");
+            return;
+        }
         VirtualFile file = e.getData(PlatformDataKeys.VIRTUAL_FILE);
         if (file != null && file.isDirectory()) {
             enableAndShowAction(e, getDisplayName(file.getNameWithoutExtension()), "Pabot Run ");
@@ -139,17 +147,23 @@ public class PabotRunTestCaseAction extends AnAction {
         Project project = e.getProject();
         Editor editor = e.getData(PlatformDataKeys.EDITOR);
         VirtualFile file = e.getData(PlatformDataKeys.VIRTUAL_FILE);
+        VirtualFile[] files = e.getData(PlatformDataKeys.VIRTUAL_FILE_ARRAY);
         PsiElement psiElement = getTargetElement(e);
         if (editor != null && psiElement != null) {
             // Do something with the selected element
             String scriptParams = getRunParameters(project, psiElement, editor);
             String name = psiElement.getText();
             executeRunConfig(project, scriptParams, name);
-        }else if(file != null && file.isDirectory() || file.getFileType() instanceof  RobotFeatureFileType){
+        } else if(file != null && file.isDirectory() || file.getFileType() instanceof  RobotFeatureFileType){
             if(file.isDirectory()){
                 isTestLevelSplit = false;
             }
-            String scriptParams = getRunParameters(project, file);
+            String scriptParams = "";
+            if(files!= null && files.length > 1){
+                scriptParams = getRunParameters(project, files);
+            }else{
+                scriptParams = getRunParameters(project, file);
+            }
             String name = file.getNameWithoutExtension();
             executeRunConfig(project, scriptParams, name);
         }
@@ -198,6 +212,17 @@ public class PabotRunTestCaseAction extends AnAction {
 
         result += getGeneralParams(project, numberOfProcesses, isTestLevelSplit).replace("browser:chrome", "browser:headlesschrome");
         String sourcePath = file.getPath();
+
+        result += " -t \"" + "*" + "\" " + sourcePath;
+
+        return result;
+    }
+
+    private String getRunParameters(Project project, VirtualFile[] files) {
+        String result = "";
+
+        result += getGeneralParams(project, numberOfProcesses, isTestLevelSplit).replace("browser:chrome", "browser:headlesschrome");
+        String sourcePath = Arrays.stream(files).map(file -> file.getPath()).collect(Collectors.joining(" "));
 
         result += " -t \"" + "*" + "\" " + sourcePath;
 

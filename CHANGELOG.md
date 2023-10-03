@@ -1,3 +1,10 @@
+## [1.2.4]
+### Added
+- Run multiple selected files
+- Run all test cases with name contain selected text
+### Fixed
+- Compatible IntelliJ IDEA Ultimate IU-233.8264.8 (2023.3 (eap))
+
 ## [1.2.3.1]
 ### Fixed
 - Fix config for pabot

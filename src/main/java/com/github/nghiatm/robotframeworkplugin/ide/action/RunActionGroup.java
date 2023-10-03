@@ -49,6 +49,13 @@ public class RunActionGroup extends DefaultActionGroup {
             return;
         }
 
+        VirtualFile[] files = e.getData(PlatformDataKeys.VIRTUAL_FILE_ARRAY);
+        if(files != null && files.length > 1){
+            e.getPresentation().setText("Run all ["+ files.length +"] suites ...");
+            e.getPresentation().setEnabledAndVisible(true);
+            return;
+        }
+
         VirtualFile file = e.getData(PlatformDataKeys.VIRTUAL_FILE);
         if (file != null && file.isDirectory() && isContainRobotFile(file)) {
             e.getPresentation().setText("Run suite '" + getDisplayName(file.getNameWithoutExtension()) + "' ...");
