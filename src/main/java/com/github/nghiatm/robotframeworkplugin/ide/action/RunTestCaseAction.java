@@ -44,7 +44,7 @@ import static com.github.nghiatm.robotframeworkplugin.ide.execution.RobotRunnerC
 import static com.github.nghiatm.robotframeworkplugin.psi.util.RobotUtil.isTestCaseChildren;
 
 public class RunTestCaseAction extends AnAction {
-    private String displayName;
+    protected String displayName;
     private String params;
     private PsiElement targetElement;
     private boolean isByContext = true;
@@ -64,7 +64,7 @@ public class RunTestCaseAction extends AnAction {
         isByContext = false;
     }
 
-    private PsiElement getTargetElement(AnActionEvent e){
+    protected PsiElement getTargetElement(AnActionEvent e){
         if(isByContext){
             return e.getData(LangDataKeys.PSI_ELEMENT);
         }
@@ -79,12 +79,12 @@ public class RunTestCaseAction extends AnAction {
     public void update(AnActionEvent e) {
         VirtualFile[] files = e.getData(PlatformDataKeys.VIRTUAL_FILE_ARRAY);
         if(files != null && files.length > 1){
-            enableAndShowAction(e, "all "+ files.length+" suites", "Run '");
+            enableAndShowAction(e, "all "+ files.length+" suites", "Run '", displayName);
             return;
         }
         VirtualFile file = e.getData(PlatformDataKeys.VIRTUAL_FILE);
         if (file != null && file.isDirectory()) {
-            enableAndShowAction(e, getDisplayName(file.getNameWithoutExtension()), "Run '");
+            enableAndShowAction(e, getDisplayName(file.getNameWithoutExtension()), "Run '", displayName);
             return;
         }
         Editor editor = e.getData(PlatformDataKeys.EDITOR);
@@ -95,7 +95,7 @@ public class RunTestCaseAction extends AnAction {
             if(parentElement!=null){
                  if (parentElement.getText().trim().toLowerCase().startsWith("[tags]") ){
                      //show when click to tag
-                    enableAndShowAction(e, element.getText(), "Run with tag '");
+                    enableAndShowAction(e, element.getText(), "Run with tag '", displayName);
                     return;
                 } else if(
                         //show when click test case children (Except KeywordDefinition)
@@ -103,7 +103,7 @@ public class RunTestCaseAction extends AnAction {
                         isTestCaseChildren(element)
                 ){
                     String testName = StringUtils.isEmpty(getTestCaseName(element))?element.getContainingFile().getName().replace(".robot", ""):getTestCaseName(element);
-                    enableAndShowAction(e, getDisplayName(testName), "Run '");
+                    enableAndShowAction(e, getDisplayName(testName), "Run '", displayName);
                     return;
                 }else if (element instanceof KeywordDefinitionImpl
                         && ((KeywordDefinitionImpl) element).getKeywordRef() != null
@@ -111,20 +111,20 @@ public class RunTestCaseAction extends AnAction {
                 ){
                      //KeywordDefinition belong to Keyword heading -> need get from Keyword ref
                     String testName = getTestCaseName(((KeywordDefinitionImpl) element).getKeywordRef());
-                    enableAndShowAction(e, getDisplayName(testName), "Run '");
+                    enableAndShowAction(e, getDisplayName(testName), "Run '", displayName);
                     return;
                 }
             }
         }else if (file != null && file.getFileType() instanceof RobotFeatureFileType) {
-            enableAndShowAction(e, getDisplayName(file.getNameWithoutExtension()), "Run '");
+            enableAndShowAction(e, getDisplayName(file.getNameWithoutExtension()), "Run '", displayName);
             return;
         }
         e.getPresentation().setEnabledAndVisible(false);
     }
 
-    private void enableAndShowAction(AnActionEvent e, String testName, String s) {
-        String prefix = StringUtils.isBlank(displayName) ? "" : "[" + displayName + "] ";
-        e.getPresentation().setText(prefix + s + testName + "'");
+    public static void enableAndShowAction(AnActionEvent e, String testName, String action, String label) {
+        String prefix = StringUtils.isBlank(label) ? "" : "[" + label + "] ";
+        e.getPresentation().setText(prefix + action + testName + "'");
         e.getPresentation().setEnabledAndVisible(true);
         e.getPresentation().setIcon(AllIcons.Actions.Execute);
     }
@@ -154,7 +154,7 @@ public class RunTestCaseAction extends AnAction {
 
     }
 
-    private void executeRunConfig(Project project, String scriptParams, String name) {
+    protected void executeRunConfig(Project project, String scriptParams, String name) {
         RunManager runManager = RunManager.getInstance(project);
         RunnerAndConfigurationSettings configurationSettings = runManager.createConfiguration("test", PythonConfigurationType.getInstance().getConfigurationFactories()[0]);
         try {
@@ -245,7 +245,7 @@ public class RunTestCaseAction extends AnAction {
     }
 
     @NotNull
-    private String getGeneralParams(Project project) {
+    protected String getGeneralParams(Project project) {
         String result = "";
 
         //add output dir

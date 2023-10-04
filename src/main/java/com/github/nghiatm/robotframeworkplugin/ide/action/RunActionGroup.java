@@ -9,7 +9,6 @@ import com.intellij.openapi.actionSystem.DefaultActionGroup;
 import com.intellij.openapi.actionSystem.LangDataKeys;
 import com.intellij.openapi.actionSystem.PlatformDataKeys;
 import com.intellij.openapi.editor.Editor;
-import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiElement;
 import org.apache.commons.lang.StringUtils;
@@ -26,8 +25,7 @@ import static com.github.nghiatm.robotframeworkplugin.psi.util.RobotUtil.isTestC
 public class RunActionGroup extends DefaultActionGroup {
     @Override
     public AnAction @NotNull [] getChildren(@Nullable AnActionEvent e) {
-        Project project = e.getProject();
-        Map<String, String> templates = RobotOptionsProvider.getInstance(project).getExecParamsTemplate();
+        Map<String, String> templates = RobotOptionsProvider.getInstance().getExecParamsTemplate();
         AnAction[] anActions = new AnAction[templates.size()];
         int index = 0;
         for(Map.Entry<String, String> entry: templates.entrySet()){
@@ -42,8 +40,7 @@ public class RunActionGroup extends DefaultActionGroup {
 
     @Override
     public void update(@NotNull AnActionEvent e) {
-        Project project = e.getProject();
-        Map<String, String> templates = RobotOptionsProvider.getInstance(project).getExecParamsTemplate();
+        Map<String, String> templates = RobotOptionsProvider.getInstance().getExecParamsTemplate();
         if (templates.size()<2){
             e.getPresentation().setEnabledAndVisible(false);
             return;

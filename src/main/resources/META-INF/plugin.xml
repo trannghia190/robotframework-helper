@@ -168,6 +168,27 @@
                           anchor="after"/>
         </group>
 
+        <action id="com.github.nghiatm.robotframeworkplugin.ide.action.RunBySelectTextAction"
+                class="com.github.nghiatm.robotframeworkplugin.ide.action.RunBySelectTextAction"
+                text="Run For Select Text"
+                icon="AllIcons.Actions.Execute"
+        >
+            <keyboard-shortcut keymap="$default" first-keystroke="shift meta R"/>
+            <add-to-group  group-id="RunContextGroupInner" anchor="first"/>
+
+        </action>
+
+
+        <group id="com.github.nghiatm.robotframeworkplugin.ide.action.RunBySelectTextGroup"
+               class="com.github.nghiatm.robotframeworkplugin.ide.action.RunBySelectTextGroup"
+               text="More Run ..."
+               popup="true"
+        >
+            <add-to-group group-id="RunContextGroupInner"
+                          relative-to-action="com.github.nghiatm.robotframeworkplugin.ide.action.RunBySelectTextAction"
+                          anchor="after"/>
+        </group>
+
         <group id="com.github.nghiatm.robotframeworkplugin.ide.action.PabotRunActionGroup"
                class="com.github.nghiatm.robotframeworkplugin.ide.action.PabotRunActionGroup"
                text="[Pabot] More Run ..."
