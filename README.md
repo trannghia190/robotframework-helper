@@ -8,13 +8,6 @@ Robot Framework Plugin for PyCharm.
 * Install from Jetbrains Marketplace https://plugins.jetbrains.com/plugin/21066-robotframework-helper
 
 ## Features
-### New:
-* Support to run by pabot:
-  * Go to config (Preferences > Languages & Frameworks > Robot Options --> Pabot tab) to enable and config number of processes
-  * New run action will show in context menu for pabot
-* Add run action in project view 
-
-### Features
 * Structure navigation 
 * Syntax Highlighting
 * Suggestion and find usage
@@ -37,5 +30,8 @@ Robot Framework Plugin for PyCharm.
   * In run menu will show option to run with configured set
   ![Run in context](docs/imgs/run_with_multi_template_context.png)
   ![Run in marker](docs/imgs/run_with_multi_template_marker.png)
-
+* Support to run by pabot:
+  * Go to config (Preferences > Languages & Frameworks > Robot Options --> Pabot tab) to enable and config number of processes
+  * New run action will show in context menu for pabot
+* Add run action in project view
 <!-- Plugin description end -->

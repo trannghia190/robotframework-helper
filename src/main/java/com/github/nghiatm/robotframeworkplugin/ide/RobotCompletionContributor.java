@@ -27,7 +27,7 @@ import com.intellij.openapi.editor.Editor;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import com.intellij.util.ProcessingContext;
-import org.apache.commons.lang.WordUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -268,7 +268,7 @@ public class RobotCompletionContributor extends CompletionContributor {
                 // we only want the first word of the variable
                 String[] words = text.split("\\s+");
                 String lookupString = words.length > 0 ? words[0] : text;
-                String[] lookupStrings = {text, WordUtils.capitalize(text),
+                String[] lookupStrings = {text, StringUtils.capitalize(text),
                         text.toLowerCase(),
                         lookupString, lookupString.toLowerCase()};
                 LookupElement element = TailTypeDecorator.withTail(
@@ -287,8 +287,8 @@ public class RobotCompletionContributor extends CompletionContributor {
                                             boolean capitalize, boolean addNamespace) {
         for (DefinedKeyword keyword : keywords) {
             String text = keyword.getKeywordName();
-            String lookupString = capitalize ? WordUtils.capitalize(text) : text;
-            String[] lookupStrings = {text, WordUtils.capitalize(text), text.toLowerCase()};
+            String lookupString = capitalize ? StringUtils.capitalize(text) : text;
+            String[] lookupStrings = {text, StringUtils.capitalize(text), text.toLowerCase()};
             LookupElement element = TailTypeDecorator.withTail(
                     LookupElementBuilder.create(lookupString)
                             .withLookupStrings(Arrays.asList(lookupStrings))
@@ -326,8 +326,8 @@ public class RobotCompletionContributor extends CompletionContributor {
             if (removeTargetPrefix > 0 && lookupString.length() > removeTargetPrefix) {
                 lookupString = lookupString.substring(removeTargetPrefix);
             }
-            String[] lookupStrings = {text, WordUtils.capitalize(text),
-                    lookupString, WordUtils.capitalize(lookupString),
+            String[] lookupStrings = {text, StringUtils.capitalize(text),
+                    lookupString, StringUtils.capitalize(lookupString),
                     lookupString.toLowerCase()};
             LookupElement element = TailTypeDecorator.withTail(
                     LookupElementBuilder.create(lookupString)
