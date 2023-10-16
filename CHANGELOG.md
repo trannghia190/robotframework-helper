@@ -1,3 +1,11 @@
+## [1.2.5]
+### Added
+- Add Robot file type to File --> New
+- Add Robot Run configuration
+- Allow to edit run configuration 
+### Fixed
+- Correct run configuration name with multiple files
+
 ## [1.2.4]
 ### Added
 - Run multiple selected files

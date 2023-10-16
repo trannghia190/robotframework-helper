@@ -15,10 +15,6 @@
     <!--suppress PluginXmlValidity -->
     <depends optional="true" config-file="pythonCore-config.xml">PythonCore</depends>
 
-
-    <depends optional="true" config-file="myPluginId-robotRunner.xml">com.github.rey5137.robot-runner-plugin</depends>
-
-
     <extensions defaultExtensionNs="com.intellij">
 
         <projectConfigurable groupId="language"
@@ -143,6 +139,11 @@
 <!--        <runConfigurationProducer implementation="com.github.nghiatm.robotframeworkplugin.ide.execution.RobotRunConfigurationProducer"/>-->
         <runLineMarkerContributor language="Robot" id="gradleGroovyRunLineMarkerProvider"
                                   implementationClass="com.github.nghiatm.robotframeworkplugin.ide.execution.RobotRunLineMarkerProvider"/>
+
+        <configurationType
+                id="com.github.nghiatm.robotframeworkplugin.ide.execution.runconfig.RobotConfigurationType"
+                implementation="com.github.nghiatm.robotframeworkplugin.ide.execution.runconfig.RobotConfigurationType">
+        </configurationType>
 
     </extensions>
 

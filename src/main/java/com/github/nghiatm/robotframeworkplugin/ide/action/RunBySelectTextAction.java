@@ -48,7 +48,7 @@ public class RunBySelectTextAction extends RunTestCaseAction {
                 // Do something with the selected text
                 String scriptParams = getRunParameters(e.getProject(), psiElement, selectedText);
                 String name = psiElement.getText();
-                executeRunConfig(e.getProject(), scriptParams, name);
+                executeRunConfig(e.getProject(), scriptParams, name, "robot.run");
             }
         }
     }

@@ -27,7 +27,7 @@ public class RobotOptionsProvider implements PersistentStateComponent<RobotOptio
 
     static {
         NotificationsConfiguration.getNotificationsConfiguration().register(
-                "intellibot.debug", NotificationDisplayType.NONE);
+                "robotframework.helper.debug", NotificationDisplayType.NONE);
     }
 
 

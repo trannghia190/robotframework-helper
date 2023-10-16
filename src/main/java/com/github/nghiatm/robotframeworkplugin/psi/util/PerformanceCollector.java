@@ -1,9 +1,6 @@
 package com.github.nghiatm.robotframeworkplugin.psi.util;
 
 import com.github.nghiatm.robotframeworkplugin.ide.config.RobotOptionsProvider;
-import com.intellij.notification.Notification;
-import com.intellij.notification.NotificationType;
-import com.intellij.notification.Notifications;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -32,7 +29,7 @@ public class PerformanceCollector {
                 if (duration > MINIMUM) {
                     String message = String.format("[%s][%s][%s] %d%s",
                             this.entity.getDebugFileName(), this.context, this.entity.getDebugText(), duration, MILLISECONDS);
-                    Notifications.Bus.notify(new Notification("intellibot.debug", "Debug", message, NotificationType.INFORMATION));
+                    LogUtil.debug(message, "PerformanceCollector", "complete", this.entity.getProject());
                 }
             }
         }catch (Exception e){

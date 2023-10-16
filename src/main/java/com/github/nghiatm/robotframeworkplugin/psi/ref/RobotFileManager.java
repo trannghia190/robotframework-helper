@@ -3,9 +3,6 @@ package com.github.nghiatm.robotframeworkplugin.psi.ref;
 import com.github.nghiatm.robotframeworkplugin.ide.config.RobotOptionsProvider;
 import com.github.nghiatm.robotframeworkplugin.psi.RobotProjectData;
 import com.github.nghiatm.robotframeworkplugin.psi.util.LogUtil;
-import com.intellij.notification.Notification;
-import com.intellij.notification.NotificationType;
-import com.intellij.notification.Notifications;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.vfs.VirtualFile;
@@ -290,8 +287,8 @@ public class RobotFileManager {
 
     private static void debug(@NotNull String lookup, String data, @NotNull Project project) {
         if (RobotOptionsProvider.getInstance(project).isDebug()) {
-            String message = String.format("[RobotFileManager][%s] %s", lookup, data);
-            Notifications.Bus.notify(new Notification("intellibot.debug", "Debug", message, NotificationType.INFORMATION));
+            String message = String.format("[%s] %s", lookup, data);
+            LogUtil.debug(message, "RobotFileManager", "Debug", project);
         }
 
     }

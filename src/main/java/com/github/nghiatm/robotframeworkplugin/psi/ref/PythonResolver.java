@@ -1,9 +1,5 @@
 package com.github.nghiatm.robotframeworkplugin.psi.ref;
 
-import com.github.nghiatm.robotframeworkplugin.ide.config.RobotOptionsProvider;
-import com.intellij.notification.Notification;
-import com.intellij.notification.NotificationType;
-import com.intellij.notification.Notifications;
 import com.intellij.openapi.project.Project;
 import com.intellij.psi.PsiElement;
 import com.jetbrains.python.psi.PyClass;
@@ -175,13 +171,6 @@ public class PythonResolver {
 //            return false;
 //        }
 //    }
-
-    private static void debug(Project project, String message) {
-        if (RobotOptionsProvider.getInstance(project).isDebug()) {
-            message = String.format("[PythonResolver][plugins] %s", message);
-            Notifications.Bus.notify(new Notification("intellibot.debug", "Debug", message, NotificationType.INFORMATION));
-        }
-    }
 
     @NotNull
     private static Collection<PyClass> safeFindClass(@NotNull String name, @NotNull Project project) {

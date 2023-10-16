@@ -1,6 +1,8 @@
 package com.github.nghiatm.robotframeworkplugin.ide.action;
 
 import com.github.nghiatm.robotframeworkplugin.ide.config.RobotOptionsProvider;
+import com.github.nghiatm.robotframeworkplugin.ide.execution.runconfig.RobotConfigurationType;
+import com.github.nghiatm.robotframeworkplugin.ide.execution.runconfig.RobotRunConfiguration;
 import com.github.nghiatm.robotframeworkplugin.psi.RobotFeatureFileType;
 import com.github.nghiatm.robotframeworkplugin.psi.element.KeywordDefinitionImpl;
 import com.github.nghiatm.robotframeworkplugin.psi.util.LogUtil;
@@ -27,13 +29,11 @@ import com.intellij.openapi.projectRoots.Sdk;
 import com.intellij.openapi.roots.ProjectRootManager;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiElement;
-import com.jetbrains.python.run.PythonConfigurationType;
-import com.jetbrains.python.run.PythonRunConfiguration;
 import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.NotNull;
 
-import javax.swing.*;
-import java.awt.*;
+import javax.swing.JComponent;
+import java.awt.BorderLayout;
 import java.util.Arrays;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -139,29 +139,37 @@ public class RunTestCaseAction extends AnAction {
         if (editor != null && psiElement != null) {
             // Do something with the selected element
             String scriptParams = getRunParameters(project, psiElement, editor);
-            String name = psiElement.getText();
+            String name = StringUtils.isEmpty(getTestCaseName(psiElement)) ? file.getNameWithoutExtension() : getTestCaseName(psiElement);
             executeRunConfig(project, scriptParams, name);
         }else if(file != null && file.isDirectory() || file.getFileType() instanceof  RobotFeatureFileType){
-            String scriptParams = "";
+            String scriptParams;
+            String name;
             if(files!= null && files.length > 1){
                 scriptParams = getRunParameters(project, files);
+                name = Arrays.stream(files).map(f -> f.getNameWithoutExtension()).collect(Collectors.joining(" "));
             }else{
                 scriptParams = getRunParameters(project, file);
+                name = file.getNameWithoutExtension();
             }
-            String name = file.getNameWithoutExtension();
             executeRunConfig(project, scriptParams, name);
         }
-
     }
 
-    protected void executeRunConfig(Project project, String scriptParams, String name) {
+    protected void executeRunConfig(Project project, String scriptParams, String name, String scriptName) {
+        if (!scriptName.toLowerCase().startsWith("robot")){
+            name += " (" + scriptName.split("\\.")[0] + ")";
+        }
+
         RunManager runManager = RunManager.getInstance(project);
-        RunnerAndConfigurationSettings configurationSettings = runManager.createConfiguration("test", PythonConfigurationType.getInstance().getConfigurationFactories()[0]);
-        try {
-            PythonRunConfiguration runConfig = (PythonRunConfiguration) configurationSettings.getConfiguration();
+        RunnerAndConfigurationSettings configurationSettings = runManager.findConfigurationByTypeAndName(RobotConfigurationType.getInstance().getId(), name);
+        RobotRunConfiguration runConfig = null;
+        if (configurationSettings == null){
+            LogUtil.debug("Create new config", "RunTestCaseAction", "executeRunConfig", project);
+            configurationSettings = runManager.createConfiguration(name, RobotConfigurationType.getInstance().getConfigurationFactories()[0]);
+            runConfig = (RobotRunConfiguration) configurationSettings.getConfiguration();
             runConfig.setUseModuleSdk(false);
             runConfig.setModuleMode(true);
-            runConfig.setScriptName("robot.run");
+            runConfig.setScriptName(scriptName);
             runConfig.setWorkingDirectory(project.getBasePath());
             runConfig.setScriptParameters(scriptParams);
             Sdk sdk = ProjectRootManager.getInstance(project).getProjectSdk();
@@ -169,11 +177,18 @@ public class RunTestCaseAction extends AnAction {
                 runConfig.setSdkHome(sdk.getHomePath());
             }
             runConfig.setName(name);
-
+            runManager.addConfiguration(configurationSettings);
+            runManager.setSelectedConfiguration(configurationSettings);
+        }else{
+            LogUtil.debug("Get exist runconfig", "RunTestCaseAction", "executeRunConfig", project);
+            runConfig = (RobotRunConfiguration) configurationSettings.getConfiguration();
+        }
+        try {
             // Get the runner and execute the configuration
             Executor executor = ExecutorRegistry.getInstance().getExecutorById(DefaultRunExecutor.EXECUTOR_ID);
-            ExecutionEnvironmentBuilder environmentBuilder = ExecutionEnvironmentBuilder.create(executor, runConfig);
             ProgramRunner runner = ProgramRunner.getRunner(executor.getId(), runConfig);
+            // Build environment
+            ExecutionEnvironmentBuilder environmentBuilder = ExecutionEnvironmentBuilder.create(executor, runConfig);
             ExecutionEnvironment environment = environmentBuilder.build(descriptor -> {
                 ConsoleView consoleView = (ConsoleView) descriptor.getExecutionConsole();
                 JComponent consoleComponent = consoleView.getComponent();
@@ -185,10 +200,15 @@ public class RunTestCaseAction extends AnAction {
                 consoleComponent.repaint();
 
             });
+            //Execute
             runner.execute(environment);
         } catch (Exception ex) {
             ex.printStackTrace();
         }
+    }
+
+    private void executeRunConfig(Project project, String scriptParams, String name) {
+        executeRunConfig(project, scriptParams, name, "robot.run");
     }
 
     private String getRunParameters(Project project, VirtualFile file) {
@@ -257,7 +277,7 @@ public class RunTestCaseAction extends AnAction {
         //add parameters
         if (StringUtils.isBlank(params)) {
             //if not call from group action -> get first template to run
-            Map<String, String> templates = RobotOptionsProvider.getInstance(project).getExecParamsTemplate();
+            Map<String, String> templates = RobotOptionsProvider.getInstance().getExecParamsTemplate();
             if (templates.size() >= 1) {
                 Map.Entry<String, String> entry = templates.entrySet().iterator().next();
                 String value = entry.getValue();
@@ -269,7 +289,7 @@ public class RunTestCaseAction extends AnAction {
         }
 
         //add variables
-        Map<String, String> variables = RobotOptionsProvider.getInstance(project).getExecVariables();
+        Map<String, String> variables = RobotOptionsProvider.getInstance().getExecVariables();
         for (Map.Entry<String, String> entry : variables.entrySet()) {
             result += " --variable " + entry.getKey() + ":" + entry.getValue();
         }

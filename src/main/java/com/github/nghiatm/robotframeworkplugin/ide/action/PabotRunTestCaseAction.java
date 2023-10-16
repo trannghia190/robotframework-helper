@@ -4,36 +4,16 @@ import com.github.nghiatm.robotframeworkplugin.ide.config.RobotOptionsProvider;
 import com.github.nghiatm.robotframeworkplugin.psi.RobotFeatureFileType;
 import com.github.nghiatm.robotframeworkplugin.psi.element.KeywordDefinitionImpl;
 import com.github.nghiatm.robotframeworkplugin.psi.util.LogUtil;
-import com.intellij.execution.Executor;
-import com.intellij.execution.ExecutorRegistry;
-import com.intellij.execution.RunManager;
-import com.intellij.execution.RunnerAndConfigurationSettings;
-import com.intellij.execution.executors.DefaultRunExecutor;
-import com.intellij.execution.runners.ExecutionEnvironment;
-import com.intellij.execution.runners.ExecutionEnvironmentBuilder;
-import com.intellij.execution.runners.ProgramRunner;
-import com.intellij.execution.ui.ConsoleView;
 import com.intellij.icons.AllIcons;
-import com.intellij.openapi.actionSystem.ActionManager;
-import com.intellij.openapi.actionSystem.ActionToolbar;
-import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.actionSystem.AnActionEvent;
-import com.intellij.openapi.actionSystem.DefaultActionGroup;
-import com.intellij.openapi.actionSystem.LangDataKeys;
 import com.intellij.openapi.actionSystem.PlatformDataKeys;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.project.Project;
-import com.intellij.openapi.projectRoots.Sdk;
-import com.intellij.openapi.roots.ProjectRootManager;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiElement;
-import com.jetbrains.python.run.PythonConfigurationType;
-import com.jetbrains.python.run.PythonRunConfiguration;
 import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.NotNull;
 
-import javax.swing.*;
-import java.awt.*;
 import java.util.Arrays;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -43,7 +23,7 @@ import static com.github.nghiatm.robotframeworkplugin.ide.execution.RobotRunnerC
 import static com.github.nghiatm.robotframeworkplugin.ide.execution.RobotRunnerConfigurationProducer.getTestCaseName;
 import static com.github.nghiatm.robotframeworkplugin.psi.util.RobotUtil.isTestCaseChildren;
 
-public class PabotRunTestCaseAction extends AnAction {
+public class PabotRunTestCaseAction extends RunTestCaseAction {
     private String displayName;
     private String params;
     private PsiElement targetElement;
@@ -70,17 +50,6 @@ public class PabotRunTestCaseAction extends AnAction {
         if(numberOfProcessConfig!=null){
             this.numberOfProcesses = numberOfProcessConfig;
         }
-    }
-
-    private PsiElement getTargetElement(AnActionEvent e) {
-        if (isByContext) {
-            return e.getData(LangDataKeys.PSI_ELEMENT);
-        }
-        if (this.targetElement == null) {
-            return e.getData(LangDataKeys.PSI_ELEMENT);
-        }
-
-        return targetElement;
     }
 
     @Override
@@ -153,58 +122,24 @@ public class PabotRunTestCaseAction extends AnAction {
             // Do something with the selected element
             String scriptParams = getRunParameters(project, psiElement, editor);
             String name = psiElement.getText();
-            executeRunConfig(project, scriptParams, name);
+            executeRunConfig(project, scriptParams, name, "pabot.pabot");
         } else if(file != null && file.isDirectory() || file.getFileType() instanceof  RobotFeatureFileType){
             if(file.isDirectory()){
                 isTestLevelSplit = false;
             }
-            String scriptParams = "";
+            String scriptParams;
+            String name;
             if(files!= null && files.length > 1){
                 scriptParams = getRunParameters(project, files);
+                name = Arrays.stream(files).map(f -> f.getNameWithoutExtension()).collect(Collectors.joining(" "));
             }else{
                 scriptParams = getRunParameters(project, file);
+                name = file.getNameWithoutExtension();
             }
-            String name = file.getNameWithoutExtension();
-            executeRunConfig(project, scriptParams, name);
+
+            executeRunConfig(project, scriptParams, name, "pabot.pabot");
         }
 
-    }
-
-    private void executeRunConfig(Project project, String scriptParams, String name) {
-        RunManager runManager = RunManager.getInstance(project);
-        RunnerAndConfigurationSettings configurationSettings = runManager.createConfiguration("test", PythonConfigurationType.getInstance().getConfigurationFactories()[0]);
-        try {
-            PythonRunConfiguration runConfig = (PythonRunConfiguration) configurationSettings.getConfiguration();
-            runConfig.setUseModuleSdk(false);
-            runConfig.setModuleMode(true);
-            runConfig.setScriptName("pabot.pabot");
-            runConfig.setWorkingDirectory(project.getBasePath());
-            runConfig.setScriptParameters(scriptParams);
-            Sdk sdk = ProjectRootManager.getInstance(project).getProjectSdk();
-            if (sdk != null) {
-                runConfig.setSdkHome(sdk.getHomePath());
-            }
-            runConfig.setName(name);
-
-            // Get the runner and execute the configuration
-            Executor executor = ExecutorRegistry.getInstance().getExecutorById(DefaultRunExecutor.EXECUTOR_ID);
-            ExecutionEnvironmentBuilder environmentBuilder = ExecutionEnvironmentBuilder.create(executor, runConfig);
-            ProgramRunner runner = ProgramRunner.getRunner(executor.getId(), runConfig);
-            ExecutionEnvironment environment = environmentBuilder.build(descriptor -> {
-                ConsoleView consoleView = (ConsoleView) descriptor.getExecutionConsole();
-                JComponent consoleComponent = consoleView.getComponent();
-                DefaultActionGroup actionGroup = new DefaultActionGroup();
-                actionGroup.add(new ShowResultAction());
-                ActionToolbar actionToolbar = ActionManager.getInstance().createActionToolbar("MyToolbar", actionGroup, true);
-                consoleComponent.add(actionToolbar.getComponent(), BorderLayout.PAGE_START);
-                consoleComponent.revalidate();
-                consoleComponent.repaint();
-
-            });
-            runner.execute(environment);
-        } catch (Exception ex) {
-            ex.printStackTrace();
-        }
     }
 
     private String getRunParameters(Project project, VirtualFile file) {
