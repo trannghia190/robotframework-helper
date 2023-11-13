@@ -1,3 +1,7 @@
+## [1.2.5.1]
+### Fixed
+- Fix "'getId' is deprecated" error when installing with new version IDEA
+
 ## [1.2.5]
 ### Added
 - Add Robot file type to File --> New

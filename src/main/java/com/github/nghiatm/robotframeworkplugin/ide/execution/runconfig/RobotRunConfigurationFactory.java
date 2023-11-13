@@ -12,6 +12,16 @@ public class RobotRunConfigurationFactory extends ConfigurationFactory {
     }
 
     @Override
+    public @NotNull String getId() {
+        return "RobotFrameworkRunConfigFactory";
+    }
+
+    @Override
+    public @NotNull String getName() {
+        return "Robot Framework Run Configuration Factory";
+    }
+
+    @Override
     public @NotNull RunConfiguration createTemplateConfiguration(@NotNull Project project) {
         return new RobotRunConfiguration(project, this);
     }
