@@ -7,10 +7,13 @@ import com.github.nghiatm.robotframeworkplugin.psi.element.KeywordStatement;
 import com.github.nghiatm.robotframeworkplugin.psi.element.Variable;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiReference;
+import org.apache.commons.lang.StringUtils;
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * @author mrubino
@@ -27,7 +30,27 @@ public class RobotVariableNotFound extends SimpleRobotInspection {
 
     @Override
     public boolean skip(PsiElement element) {
+        String systemEnvVariablePattern = "%\\{(.*)\\}";
         if (element instanceof Variable) {
+            if ( StringUtils.isNotEmpty(element.getText()) ){
+                //ignore with env variables
+                Pattern variablePattern = Pattern.compile(systemEnvVariablePattern);
+                Matcher matcher = variablePattern.matcher(element.getText().trim());
+                if(matcher.find()){
+                    String variableName = matcher.group(1);
+//                    LogUtil.debug(variableName, "RobotVariableNotFound", "skip", element.getProject());
+//                    LogUtil.debug("Env:" + System.getenv(variableName), "RobotVariableNotFound", "skip", element.getProject());
+//                    Map<String, String> envs = System.getenv();
+//                    PsiElement finalElement = element;
+//                    envs.forEach((key, value) -> {
+//                        LogUtil.debug("Env: " + key + "|" + value, "RobotVariableNotFound", "skip", finalElement.getProject());
+//                    });
+                    if(StringUtils.isNotEmpty(variableName) && StringUtils.isNotEmpty(System.getenv(variableName))){
+//                        LogUtil.debug(System.getenv(variableName), "RobotVariableNotFound", "skip", element.getProject());
+                        return true;
+                    }
+                }
+            }
             PsiReference reference = element.getReference();
             if (reference != null && reference.resolve() != null) {
                 return true;

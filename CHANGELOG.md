@@ -1,3 +1,11 @@
+## [1.2.5.2]
+### Added
+- Inlay hints for environment variable
+### Fixed
+- Syntax highlighting marks environment variables as "Variable definition not found"
+- Wrong type highlighting variable definition using keyword
+- Fix some errors happen when indexing file
+
 ## [1.2.5.1]
 ### Fixed
 - Fix "'getId' is deprecated" error when installing with new version IDEA

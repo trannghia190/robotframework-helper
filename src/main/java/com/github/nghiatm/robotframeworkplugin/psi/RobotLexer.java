@@ -305,13 +305,15 @@ public class RobotLexer extends LexerBase {
                         // if we are in a bracket settings then it is variable definition rather than a variable
                         if (SETTINGS == state && isSuperSpacePrevious()) {
                             this.currentToken = RobotTokenTypes.VARIABLE_DEFINITION;
+                        } else if(isVariableDefineByKeyword()){
+                            this.currentToken = RobotTokenTypes.VARIABLE_DEFINITION;
                         } else {
                             this.currentToken = RobotTokenTypes.VARIABLE;
                         }
                     } else if (KEYWORD == state && KEYWORD == parentState) {
                         goToNextNewLineOrSuperSpaceOrVariable();
                         this.currentToken = RobotTokenTypes.KEYWORD;
-                    } else {
+                    }  else {
                         goToNextNewLineOrSuperSpaceOrVariable();
                         this.currentToken = RobotTokenTypes.ARGUMENT;
                     }
@@ -559,6 +561,27 @@ public class RobotLexer extends LexerBase {
     private void skipWhitespace() {
         while (this.position < this.endOffset && isWhitespace(this.position)) {
             this.position++;
+        }
+    }
+
+    private boolean isVariableDefineByKeyword(){
+        String patternString = "^(Set( .*)? variable){1}.*";
+
+        try{
+            if(this.position > 12 ){
+                int counter = this.position - 1;
+                while(counter != 0 && !isNewLine(counter)){
+                    counter --;
+                }
+                String line = this.buffer.subSequence(counter, this.position).toString();
+
+                if( Pattern.compile(patternString).matcher(line.trim()).matches()){
+                    return true;
+                }
+            }
+            return false;
+        }catch (Exception e){
+            return false;
         }
     }
 
