@@ -36,4 +36,6 @@ Robot Framework Plugin for PyCharm.
   * Go to config (Preferences > Languages & Frameworks > Robot Options --> Pabot tab) to enable and config number of processes
   * New run action will show in context menu for pabot
 * Add run action in project view
+* Show testcases and keywords in Project View
+  ![](https://raw.githubusercontent.com/trannghia190/robotframework-helper/master/docs/imgs/projectview.png)
 <!-- Plugin description end -->

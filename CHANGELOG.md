@@ -1,3 +1,7 @@
+## [1.2.6]
+### Added
+- Show members in project view
+
 ## [1.2.5.3]
 ### Fixed
 - Fix issue https://github.com/trannghia190/robotframework-helper/issues/3

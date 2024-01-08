@@ -13,7 +13,7 @@ import com.intellij.util.IncorrectOperationException;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import javax.swing.*;
+import javax.swing.Icon;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashSet;
@@ -37,6 +37,7 @@ public class KeywordDefinitionImpl extends RobotPsiElementBase implements Keywor
     private String namespace;
     private Pattern namespacePattern;
     private Boolean embedded;
+    private boolean isTestCase;
 
     private PsiElement keywordRef;
 
@@ -50,6 +51,14 @@ public class KeywordDefinitionImpl extends RobotPsiElementBase implements Keywor
 
     public void setKeywordRef(PsiElement element){
         this.keywordRef = element;
+    }
+
+    public boolean isTestCase() {
+        return isTestCase;
+    }
+
+    public void setIsTestCase(boolean testCase) {
+        isTestCase = testCase;
     }
 
     @NotNull

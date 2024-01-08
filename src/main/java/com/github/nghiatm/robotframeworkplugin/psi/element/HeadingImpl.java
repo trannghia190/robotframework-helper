@@ -22,7 +22,7 @@ import com.jetbrains.python.psi.stubs.PyModuleNameIndex;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import javax.swing.*;
+import javax.swing.Icon;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
@@ -194,6 +194,7 @@ public class HeadingImpl extends RobotPsiElementBase implements Heading {
         Collection<DefinedKeyword> results = new LinkedHashSet<DefinedKeyword>();
         for (PsiElement child : getChildren()) {
             if (child instanceof DefinedKeyword) {
+                ((KeywordDefinitionImpl)child).setIsTestCase(true);
                 results.add(((DefinedKeyword) child));
             }
         }

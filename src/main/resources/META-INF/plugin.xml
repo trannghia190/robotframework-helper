@@ -16,6 +16,8 @@
     <depends optional="true" config-file="pythonCore-config.xml">PythonCore</depends>
 
     <extensions defaultExtensionNs="com.intellij">
+        <treeStructureProvider
+                implementation="com.github.nghiatm.robotframeworkplugin.ide.projectview.RobotStructureProvider" />
         <codeInsight.inlayProvider language="Robot" implementationClass="com.github.nghiatm.robotframeworkplugin.ide.hints.VariableHintsProvider"/>
 
         <projectConfigurable groupId="language"
