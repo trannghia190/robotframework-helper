@@ -247,7 +247,7 @@ public class RobotParser implements PsiParser {
             type = builder.getTokenType();
             if (RobotTokenTypes.ARGUMENT == type || RobotTokenTypes.VARIABLE == type) {
                 parseWith(builder, RobotTokenTypes.ARGUMENT);
-            } else if (markType != RobotTokenTypes.VARIABLE_DEFINITION && RobotTokenTypes.VARIABLE_DEFINITION == type) {
+            } else if (markType != RobotTokenTypes.VARIABLE_DEFINITION && RobotTokenTypes.VARIABLE_DEFINITION == type  && markType != RobotTokenTypes.BRACKET_SETTING) {
                 // we check the first two to see if we are in a new statement; the third handles ... cases
 //                if (builder.rawLookup(-1) == RobotTokenTypes.WHITESPACE &&
 //                        builder.rawLookup(-2) == RobotTokenTypes.WHITESPACE &&

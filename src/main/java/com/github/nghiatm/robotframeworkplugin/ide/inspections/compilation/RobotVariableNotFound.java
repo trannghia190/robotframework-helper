@@ -3,8 +3,10 @@ package com.github.nghiatm.robotframeworkplugin.ide.inspections.compilation;
 import com.github.nghiatm.robotframeworkplugin.RobotBundle;
 import com.github.nghiatm.robotframeworkplugin.ide.inspections.SimpleRobotInspection;
 import com.github.nghiatm.robotframeworkplugin.psi.element.Argument;
+import com.github.nghiatm.robotframeworkplugin.psi.element.BracketSetting;
 import com.github.nghiatm.robotframeworkplugin.psi.element.KeywordStatement;
 import com.github.nghiatm.robotframeworkplugin.psi.element.Variable;
+import com.github.nghiatm.robotframeworkplugin.psi.util.RobotUtil;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiReference;
 import org.apache.commons.lang.StringUtils;
@@ -33,20 +35,20 @@ public class RobotVariableNotFound extends SimpleRobotInspection {
         String systemEnvVariablePattern = "%\\{(.*)\\}";
         if (element instanceof Variable) {
             if ( StringUtils.isNotEmpty(element.getText()) ){
+                //ignore variable in bracket setting
+                try {
+                    if(RobotUtil.isChildOf(element, BracketSetting.class)){
+                        return true;
+                    }
+                }catch (Exception ignored){
+                }
+
                 //ignore with env variables
                 Pattern variablePattern = Pattern.compile(systemEnvVariablePattern);
                 Matcher matcher = variablePattern.matcher(element.getText().trim());
                 if(matcher.find()){
                     String variableName = matcher.group(1);
-//                    LogUtil.debug(variableName, "RobotVariableNotFound", "skip", element.getProject());
-//                    LogUtil.debug("Env:" + System.getenv(variableName), "RobotVariableNotFound", "skip", element.getProject());
-//                    Map<String, String> envs = System.getenv();
-//                    PsiElement finalElement = element;
-//                    envs.forEach((key, value) -> {
-//                        LogUtil.debug("Env: " + key + "|" + value, "RobotVariableNotFound", "skip", finalElement.getProject());
-//                    });
                     if(StringUtils.isNotEmpty(variableName) && StringUtils.isNotEmpty(System.getenv(variableName))){
-//                        LogUtil.debug(System.getenv(variableName), "RobotVariableNotFound", "skip", element.getProject());
                         return true;
                     }
                 }

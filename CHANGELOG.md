@@ -1,3 +1,8 @@
+## [1.2.5.3]
+### Fixed
+- Fix issue https://github.com/trannghia190/robotframework-helper/issues/3
+- Fix some issues relate to variable not found inspecting
+
 ## [1.2.5.2]
 ### Added
 - Inlay hints for environment variable

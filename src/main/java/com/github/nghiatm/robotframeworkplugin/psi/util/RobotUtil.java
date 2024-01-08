@@ -3,6 +3,7 @@ package com.github.nghiatm.robotframeworkplugin.psi.util;
 import com.github.nghiatm.robotframeworkplugin.psi.element.DefinedKeyword;
 import com.github.nghiatm.robotframeworkplugin.psi.element.Heading;
 import com.github.nghiatm.robotframeworkplugin.psi.element.RobotFileImpl;
+import com.github.nghiatm.robotframeworkplugin.psi.element.RobotStatement;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import org.jetbrains.annotations.NotNull;
@@ -40,4 +41,14 @@ public class RobotUtil {
         }
     }
 
+    public static boolean isChildOf(PsiElement element, Class<? extends RobotStatement> type){
+        PsiElement parent= element.getParent();
+        if(type.isInstance(element)){
+            return true;
+        }else if(parent == null) {
+            return false;
+        }else {
+            return isChildOf(parent, type);
+        }
+    }
 }
