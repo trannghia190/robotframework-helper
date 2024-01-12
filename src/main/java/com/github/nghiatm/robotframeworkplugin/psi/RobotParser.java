@@ -73,6 +73,9 @@ public class RobotParser implements PsiParser {
         PsiBuilder.Marker keywordIdMarker = null;
         while (true) {
             IElementType type = builder.getTokenType();
+            if(RobotTokenTypes.RESERVED_WORD == type){
+                builder.advanceLexer();
+            }
             if (RobotTokenTypes.KEYWORD_DEFINITION == type ||
                     RobotTokenTypes.VARIABLE_DEFINITION == type && isNextToken(builder, RobotTokenTypes.KEYWORD_DEFINITION)) {
                 if (builder.rawLookup(-1) != RobotTokenTypes.VARIABLE_DEFINITION) {
@@ -247,7 +250,16 @@ public class RobotParser implements PsiParser {
             type = builder.getTokenType();
             if (RobotTokenTypes.ARGUMENT == type || RobotTokenTypes.VARIABLE == type) {
                 parseWith(builder, RobotTokenTypes.ARGUMENT);
-            } else if (markType != RobotTokenTypes.VARIABLE_DEFINITION && RobotTokenTypes.VARIABLE_DEFINITION == type  && markType != RobotTokenTypes.BRACKET_SETTING) {
+            } else if(markType == RobotTokenTypes.BRACKET_SETTING && RobotTokenTypes.RESERVED_WORD == builder.getTokenType()){
+                break;
+            }
+            else if (markType != RobotTokenTypes.VARIABLE_DEFINITION && RobotTokenTypes.VARIABLE_DEFINITION == type) {
+//                if (markType == RobotTokenTypes.BRACKET_SETTING){
+//                    String text = builder.getOriginalText().subSequence(0, builder.getCurrentOffset()).toString();
+//                    if(text.replaceAll("(?<=\\n)\\s+", "").endsWith("\n")){
+//                        break;
+//                    }
+//                }
                 // we check the first two to see if we are in a new statement; the third handles ... cases
 //                if (builder.rawLookup(-1) == RobotTokenTypes.WHITESPACE &&
 //                        builder.rawLookup(-2) == RobotTokenTypes.WHITESPACE &&

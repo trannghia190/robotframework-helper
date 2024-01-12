@@ -2,8 +2,9 @@
 ### Added
 - Show members in project view
 
-## [1.2.5.3]
+## [1.2.5.4]
 ### Fixed
+- Fix issue https://github.com/trannghia190/robotframework-helper/issues/4
 - Fix issue https://github.com/trannghia190/robotframework-helper/issues/3
 - Fix some issues relate to variable not found inspecting
 

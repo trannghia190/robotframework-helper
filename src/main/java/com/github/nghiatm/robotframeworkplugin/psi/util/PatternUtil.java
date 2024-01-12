@@ -47,8 +47,8 @@ public class PatternUtil {
             return text;
         }
         // strip any equals
-        if (text.endsWith(EQUAL)) {
-            text = text.substring(0, text.length() - 1);
+        if (text.contains(EQUAL)) {
+            text = text.substring(0, text.indexOf(EQUAL));
         }
         text = text.trim();
         // strip the starting marker
