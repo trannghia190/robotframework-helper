@@ -221,7 +221,7 @@ public class RobotLexer extends LexerBase {
                     skipWhitespace();
                     this.currentToken = RobotTokenTypes.WHITESPACE;
                 } else if (lookAheadForLoop()) {
-                    this.currentToken = RobotTokenTypes.WHITESPACE;
+                    this.currentToken = RobotTokenTypes.RESERVED_WORD;
                 } else if (isVariable(this.position)) {
                     goToVariableEnd();
                     if (isVariableDefinition(this.position)) {
