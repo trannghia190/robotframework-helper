@@ -64,7 +64,7 @@ public class RobotRunLineMarkerProvider extends RunLineMarkerContributor {
     }
 
     private static boolean isTestCases(String line) {
-        return "*** Test Cases ***".equals(line) || "*** Test Case ***".equals(line) || line.matches("\\*\\*\\* (Test Cases?|Tasks?) \\*\\*\\*");
+        return line.toLowerCase().matches("\\*\\*\\* (test cases?|tasks?) \\*\\*\\*.*");
     }
 
     private AnAction[] getCustomActions(PsiElement element){
