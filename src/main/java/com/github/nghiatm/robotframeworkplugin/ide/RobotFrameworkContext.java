@@ -7,7 +7,7 @@ import org.jetbrains.annotations.NotNull;
 
 public class RobotFrameworkContext extends TemplateContextType {
     protected RobotFrameworkContext(){
-        super("Robot", "Robot Framework");
+        super("RobotFrameworkTemplate", "Robot Framework");
     }
 
     @Override

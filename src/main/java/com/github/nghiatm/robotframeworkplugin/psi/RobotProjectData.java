@@ -1,7 +1,6 @@
 package com.github.nghiatm.robotframeworkplugin.psi;
 
 import com.github.nghiatm.robotframeworkplugin.psi.element.DefinedVariable;
-import com.intellij.openapi.components.ServiceManager;
 import com.intellij.openapi.project.Project;
 import com.intellij.psi.PsiElement;
 import com.intellij.util.containers.MultiMap;
@@ -24,7 +23,7 @@ public class RobotProjectData {
     private final MultiMap<PsiElement, String> FILE_NAMES = MultiMap.createSet();
 
     public static RobotProjectData getInstance(Project project) {
-        return ServiceManager.getService(project, RobotProjectData.class);
+        return project.getService(RobotProjectData.class);
     }
 
     public Collection<DefinedVariable> projectGlobalDefaultVariables() {

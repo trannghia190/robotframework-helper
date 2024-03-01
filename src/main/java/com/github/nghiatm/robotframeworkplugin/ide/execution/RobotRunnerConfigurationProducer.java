@@ -1,8 +1,6 @@
 package com.github.nghiatm.robotframeworkplugin.ide.execution;
 
 import com.github.nghiatm.robotframeworkplugin.ide.config.RobotOptionsProvider;
-import com.github.nghiatm.robotframeworkplugin.ide.execution.runconfig.RobotConfigurationType;
-import com.github.nghiatm.robotframeworkplugin.ide.execution.runconfig.RobotRunConfiguration;
 import com.github.nghiatm.robotframeworkplugin.psi.RobotFeatureFileType;
 import com.github.nghiatm.robotframeworkplugin.psi.element.DefinedKeyword;
 import com.github.nghiatm.robotframeworkplugin.psi.element.KeywordDefinitionImpl;
@@ -17,6 +15,8 @@ import com.intellij.openapi.roots.ProjectRootManager;
 import com.intellij.openapi.util.Ref;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiElement;
+import com.jetbrains.python.run.PythonConfigurationType;
+import com.jetbrains.python.run.PythonRunConfiguration;
 import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.NotNull;
 
@@ -38,7 +38,7 @@ public class RobotRunnerConfigurationProducer extends LazyRunConfigurationProduc
             Map<String, String> variables = RobotOptionsProvider.getInstance(context.getProject()).getExecVariables();
             Map<String, String> templates = RobotOptionsProvider.getInstance(context.getProject()).getExecParamsTemplate();
 
-            RobotRunConfiguration runConfig = (RobotRunConfiguration) runConfigObj;
+            PythonRunConfiguration runConfig = (PythonRunConfiguration) runConfigObj;
             String runParam = getRunParameters(context, variables, templates, sourceElement);
             runConfig.setUseModuleSdk(false);
             runConfig.setModuleMode(true);
@@ -109,7 +109,7 @@ public class RobotRunnerConfigurationProducer extends LazyRunConfigurationProduc
         if (isValidRobotExecutableScript(context)) {
             Map<String, String> variables = RobotOptionsProvider.getInstance(context.getProject()).getExecVariables();
 
-            RobotRunConfiguration runConfig = (RobotRunConfiguration) runConfigObj;
+            PythonRunConfiguration runConfig = (PythonRunConfiguration) runConfigObj;
 //                String runParam = getRunParameters(context, variables);
 //                boolean ret = runParam.trim().
 //                        equals(runConfig.getScriptParameters().trim());
@@ -183,6 +183,6 @@ public class RobotRunnerConfigurationProducer extends LazyRunConfigurationProduc
     @NotNull
     @Override
     public ConfigurationFactory getConfigurationFactory() {
-        return RobotConfigurationType.getInstance().getConfigurationFactories()[0];
+        return PythonConfigurationType.getInstance().getConfigurationFactories()[0];
     }
 }

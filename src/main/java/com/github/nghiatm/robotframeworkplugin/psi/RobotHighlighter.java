@@ -5,9 +5,9 @@ import com.intellij.openapi.editor.DefaultLanguageHighlighterColors;
 import com.intellij.openapi.editor.colors.TextAttributesKey;
 import com.intellij.openapi.fileTypes.SyntaxHighlighterBase;
 import com.intellij.psi.tree.IElementType;
-import gnu.trove.THashMap;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.HashMap;
 import java.util.Map;
 
 /**
@@ -94,8 +94,8 @@ public class RobotHighlighter extends SyntaxHighlighterBase {
     );
 
     static {
-        keys1 = new THashMap<>();
-        keys2 = new THashMap<>();
+        keys1 = new HashMap<>();
+        keys2 = new HashMap<>();
 
         keys1.put(RobotTokenTypes.HEADING, HEADING);
         keys1.put(RobotTokenTypes.COMMENT, COMMENT);

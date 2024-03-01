@@ -1,8 +1,6 @@
 package com.github.nghiatm.robotframeworkplugin.ide.action;
 
 import com.github.nghiatm.robotframeworkplugin.ide.config.RobotOptionsProvider;
-import com.github.nghiatm.robotframeworkplugin.ide.execution.runconfig.RobotConfigurationType;
-import com.github.nghiatm.robotframeworkplugin.ide.execution.runconfig.RobotRunConfiguration;
 import com.github.nghiatm.robotframeworkplugin.psi.RobotFeatureFileType;
 import com.github.nghiatm.robotframeworkplugin.psi.element.KeywordDefinitionImpl;
 import com.github.nghiatm.robotframeworkplugin.psi.util.LogUtil;
@@ -29,6 +27,8 @@ import com.intellij.openapi.projectRoots.Sdk;
 import com.intellij.openapi.roots.ProjectRootManager;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiElement;
+import com.jetbrains.python.run.PythonConfigurationType;
+import com.jetbrains.python.run.PythonRunConfiguration;
 import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.NotNull;
 
@@ -161,12 +161,12 @@ public class RunTestCaseAction extends AnAction {
         }
 
         RunManager runManager = RunManager.getInstance(project);
-        RunnerAndConfigurationSettings configurationSettings = runManager.findConfigurationByTypeAndName(RobotConfigurationType.getInstance().getId(), name);
-        RobotRunConfiguration runConfig = null;
+        RunnerAndConfigurationSettings configurationSettings = runManager.findConfigurationByTypeAndName(PythonConfigurationType.getInstance().getId(), name);
+        PythonRunConfiguration runConfig = null;
         if (configurationSettings == null){
             LogUtil.debug("Create new config", "RunTestCaseAction", "executeRunConfig", project);
-            configurationSettings = runManager.createConfiguration(name, RobotConfigurationType.getInstance().getConfigurationFactories()[0]);
-            runConfig = (RobotRunConfiguration) configurationSettings.getConfiguration();
+            configurationSettings = runManager.createConfiguration(name, PythonConfigurationType.getInstance().getConfigurationFactories()[0]);
+            runConfig = (PythonRunConfiguration) configurationSettings.getConfiguration();
             runConfig.setUseModuleSdk(false);
             runConfig.setModuleMode(true);
             runConfig.setScriptName(scriptName);
@@ -181,7 +181,7 @@ public class RunTestCaseAction extends AnAction {
             runManager.setSelectedConfiguration(configurationSettings);
         }else{
             LogUtil.debug("Get exist runconfig", "RunTestCaseAction", "executeRunConfig", project);
-            runConfig = (RobotRunConfiguration) configurationSettings.getConfiguration();
+            runConfig = (PythonRunConfiguration) configurationSettings.getConfiguration();
         }
         try {
             // Get the runner and execute the configuration

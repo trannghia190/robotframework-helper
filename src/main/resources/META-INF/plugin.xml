@@ -139,14 +139,10 @@
         <!-- Inspections: Deprecated -->
         <!-- TODO: inspection: warn: deprecated settings; '*** user keywords ***', timeout, etc -->
         <runConfigurationProducer implementation="com.github.nghiatm.robotframeworkplugin.ide.execution.RobotRunnerConfigurationProducer"/>
-<!--        <runConfigurationProducer implementation="com.github.nghiatm.robotframeworkplugin.ide.execution.RobotRunConfigurationProducer"/>-->
+
         <runLineMarkerContributor language="Robot" id="gradleGroovyRunLineMarkerProvider"
                                   implementationClass="com.github.nghiatm.robotframeworkplugin.ide.execution.RobotRunLineMarkerProvider"/>
 
-        <configurationType
-                id="com.github.nghiatm.robotframeworkplugin.ide.execution.runconfig.RobotConfigurationType"
-                implementation="com.github.nghiatm.robotframeworkplugin.ide.execution.runconfig.RobotConfigurationType">
-        </configurationType>
 
     </extensions>
 
