@@ -12,7 +12,6 @@ import com.github.nghiatm.robotframeworkplugin.psi.element.Heading;
 import com.github.nghiatm.robotframeworkplugin.psi.element.KeywordFile;
 import com.github.nghiatm.robotframeworkplugin.psi.element.RobotFile;
 import com.intellij.codeInsight.TailType;
-import com.intellij.codeInsight.TailTypes;
 import com.intellij.codeInsight.completion.CompletionContributor;
 import com.intellij.codeInsight.completion.CompletionParameters;
 import com.intellij.codeInsight.completion.CompletionProvider;
@@ -138,7 +137,7 @@ public class RobotCompletionContributor extends CompletionContributor {
                                 addSyntaxLookup(RobotTokenTypes.BRACKET_SETTING, results, SUPER_SPACE);
 
                                 // This is the rule for adding Gherkin (When, Then)
-                                addSyntaxLookup(RobotTokenTypes.GHERKIN, results,  TailTypes.spaceType() );
+                                addSyntaxLookup(RobotTokenTypes.GHERKIN, results,  TailType.SPACE );
 
                                 // This is the rule for adding imported keywords and library methods
                                 addRobotKeywords(results, parameters.getOriginalFile());
@@ -277,7 +276,7 @@ public class RobotCompletionContributor extends CompletionContributor {
                                 .withLookupStrings(Arrays.asList(lookupStrings))
                                 .withPresentableText(lookupString)
                                 .withCaseSensitivity(true),
-                        TailTypes.noneType() );
+                        TailType.NONE );
                 result.addElement(element);
             }
         }
@@ -295,7 +294,7 @@ public class RobotCompletionContributor extends CompletionContributor {
                             .withLookupStrings(Arrays.asList(lookupStrings))
                             .withPresentableText(lookupString)
                             .withCaseSensitivity(true),
-                    keyword.hasArguments() ? SUPER_SPACE :  TailTypes.noneType() );
+                    keyword.hasArguments() ? SUPER_SPACE :  TailType.NONE );
             result.addElement(element);
             if (addNamespace) {
                 String ns = keyword.getNamespace() + ".";
@@ -304,7 +303,7 @@ public class RobotCompletionContributor extends CompletionContributor {
                                 .withLookupString(ns + text)
                                 .withPresentableText(ns + lookupString)
                                 .withCaseSensitivity(false),
-                        keyword.hasArguments() ? SUPER_SPACE :  TailTypes.noneType() );
+                        keyword.hasArguments() ? SUPER_SPACE :  TailType.NONE );
                 result.addElement(element);
             }
         }
