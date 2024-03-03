@@ -137,7 +137,7 @@ public class RobotCompletionContributor extends CompletionContributor {
                                 addSyntaxLookup(RobotTokenTypes.BRACKET_SETTING, results, SUPER_SPACE);
 
                                 // This is the rule for adding Gherkin (When, Then)
-                                addSyntaxLookup(RobotTokenTypes.GHERKIN, results, TailType.SPACE);
+                                addSyntaxLookup(RobotTokenTypes.GHERKIN, results,  TailType.SPACE );
 
                                 // This is the rule for adding imported keywords and library methods
                                 addRobotKeywords(results, parameters.getOriginalFile());
@@ -276,7 +276,7 @@ public class RobotCompletionContributor extends CompletionContributor {
                                 .withLookupStrings(Arrays.asList(lookupStrings))
                                 .withPresentableText(lookupString)
                                 .withCaseSensitivity(true),
-                        TailType.NONE);
+                        TailType.NONE );
                 result.addElement(element);
             }
         }
@@ -294,7 +294,7 @@ public class RobotCompletionContributor extends CompletionContributor {
                             .withLookupStrings(Arrays.asList(lookupStrings))
                             .withPresentableText(lookupString)
                             .withCaseSensitivity(true),
-                    keyword.hasArguments() ? SUPER_SPACE : TailType.NONE);
+                    keyword.hasArguments() ? SUPER_SPACE :  TailType.NONE );
             result.addElement(element);
             if (addNamespace) {
                 String ns = keyword.getNamespace() + ".";
@@ -303,7 +303,7 @@ public class RobotCompletionContributor extends CompletionContributor {
                                 .withLookupString(ns + text)
                                 .withPresentableText(ns + lookupString)
                                 .withCaseSensitivity(false),
-                        keyword.hasArguments() ? SUPER_SPACE : TailType.NONE);
+                        keyword.hasArguments() ? SUPER_SPACE :  TailType.NONE );
                 result.addElement(element);
             }
         }

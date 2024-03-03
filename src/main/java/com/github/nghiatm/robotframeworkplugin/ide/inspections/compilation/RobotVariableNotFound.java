@@ -9,7 +9,7 @@ import com.github.nghiatm.robotframeworkplugin.psi.element.Variable;
 import com.github.nghiatm.robotframeworkplugin.psi.util.RobotUtil;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiReference;
-import org.apache.commons.lang.StringUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
 

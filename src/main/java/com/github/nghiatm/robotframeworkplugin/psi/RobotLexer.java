@@ -42,7 +42,7 @@ public class RobotLexer extends LexerBase {
         return line.toLowerCase().matches("\\*\\*\\* (settings?) \\*\\*\\*.*");
     }
 
-    public static boolean isTestCases(String line) {
+    private static boolean isTestCases(String line) {
         return line.toLowerCase().matches("\\*\\*\\* (test cases?|tasks?) \\*\\*\\*.*");
     }
 

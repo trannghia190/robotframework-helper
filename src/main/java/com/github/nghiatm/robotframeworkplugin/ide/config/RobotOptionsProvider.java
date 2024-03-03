@@ -3,8 +3,8 @@ package com.github.nghiatm.robotframeworkplugin.ide.config;
 import com.github.nghiatm.robotframeworkplugin.ide.listener.StateChangeListner;
 import com.intellij.notification.NotificationDisplayType;
 import com.intellij.notification.NotificationsConfiguration;
+import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.components.PersistentStateComponent;
-import com.intellij.openapi.components.ServiceManager;
 import com.intellij.openapi.components.State;
 import com.intellij.openapi.components.Storage;
 import com.intellij.openapi.project.Project;
@@ -61,7 +61,7 @@ public class RobotOptionsProvider implements PersistentStateComponent<RobotOptio
     }
 
     public static RobotOptionsProvider getInstance() {
-        return ServiceManager.getService(RobotOptionsProvider.class);
+        return ApplicationManager.getApplication().getService(RobotOptionsProvider.class);
     }
 
 
