@@ -1,6 +1,11 @@
 ## [1.2.6]
 ### Added
 - Show members in project view
+### Changed
+- Back to use python runner
+### Fixed
+- Compatible with IntelliJ IDEA 2024.1
+- Support new heading format
 
 ## [1.2.5.4]
 ### Fixed
