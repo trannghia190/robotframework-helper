@@ -29,6 +29,7 @@ repositories {
 dependencies {
     detektPlugins("io.gitlab.arturbosch.detekt:detekt-formatting:1.15.0")
     implementation("org.apache.commons:commons-lang3:3.14.0")
+    implementation("it.unimi.dsi:fastutil:8.5.13")
 }
 
 // Configure gradle-intellij-plugin plugin.
@@ -106,7 +107,8 @@ tasks {
     }
 
     runPluginVerifier {
-        ideVersions.set(listOf(properties("pluginVerifierIdeVersions")))
+//        ideVersions.set(listOf(properties("pluginVerifierIdeVersions")))
+        ideVersions.set(listOf("PC-2020.2.3", "PC-2021.2.4", "PCC-2024.1"))
     }
 
     publishPlugin {
