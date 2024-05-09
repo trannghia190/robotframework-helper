@@ -1,3 +1,8 @@
+## [1.2.7]
+### Added
+- Support the test templates
+- Support data driven style 
+
 ## [1.2.6]
 ### Added
 - Show members in project view

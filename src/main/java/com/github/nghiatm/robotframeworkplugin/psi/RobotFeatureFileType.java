@@ -41,4 +41,9 @@ public class RobotFeatureFileType extends LanguageFileType {
     public Icon getIcon() {
         return RobotIcons.FILE;
     }
+
+    @NotNull
+    public String getDisplayName() {
+        return "Robot File";
+    }
 }

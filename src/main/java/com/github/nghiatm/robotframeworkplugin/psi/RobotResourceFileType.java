@@ -41,4 +41,9 @@ public class RobotResourceFileType extends LanguageFileType {
     public Icon getIcon() {
         return RobotIcons.RESOURCE;
     }
+
+    @NotNull
+    public String getDisplayName() {
+        return "Robot Resource File";
+    }
 }

@@ -24,8 +24,9 @@ public class RobotLexer extends LexerBase {
     protected static final int VARIABLE_DEFINITION = 9;
     protected static final int SYNTAX = 10;
     protected static final int GHERKIN = 11;
+    protected static final int TEMPLATE_SYNTAX = 12;
     // we might run into max int issues at some point
-    private static final int RATE = 12; // this should always be the last state + 1
+    private static final int RATE = 13; // this should always be the last state + 1
     private final RobotKeywordProvider keywordProvider;
     private CharSequence buffer = Strings.EMPTY_CHAR_SEQUENCE ;
     private int startOffset;
@@ -33,6 +34,8 @@ public class RobotLexer extends LexerBase {
     private int position;
     private IElementType currentToken;
     private Stack<Integer> level = new Stack<Integer>();
+
+    private boolean isTestTemplate;
 
     public RobotLexer(RobotKeywordProvider provider) {
         this.keywordProvider = provider;
@@ -88,6 +91,7 @@ public class RobotLexer extends LexerBase {
         this.endOffset = endOffset;
         this.position = startOffset;
         this.level = fromState(initialState);
+        this.isTestTemplate = false;
         advance();
     }
 
@@ -120,9 +124,9 @@ public class RobotLexer extends LexerBase {
             }
             return;
         } else if (isNewLine(this.position)) {
-            if (KEYWORD == state || IMPORT == state || SYNTAX == state ||
+            if (KEYWORD == state || IMPORT == state || SYNTAX == state || TEMPLATE_SYNTAX == state ||
                     VARIABLE_DEFINITION == state || SETTINGS == state) {
-                if (!isEllipsis(this.position)) {
+                if (parentState != TEMPLATE_SYNTAX && !isEllipsis(this.position)) {
                     this.level.pop();
                     advance();
                     return;
@@ -176,7 +180,14 @@ public class RobotLexer extends LexerBase {
                 } else if (this.keywordProvider.isGlobalSetting(word)) {
                     this.currentToken = RobotTokenTypes.SETTING;
                     if (this.keywordProvider.isSyntaxFollowedByKeyword(word)) {
-                        this.level.push(SYNTAX);
+                        if(word.contains("[Template]")){
+                            this.level.push(TEMPLATE_SYNTAX);
+                        }else{
+                            this.level.push(SYNTAX);
+                            if(word.equals("Test Template")){
+                                isTestTemplate = true;
+                            }
+                        }
                     } else if (this.keywordProvider.isSyntaxFollowedByVariableDefinition(word)) {
                         this.level.push(SETTINGS);
                     } else if (this.keywordProvider.isSyntaxFollowedByString(word)) {
@@ -224,7 +235,10 @@ public class RobotLexer extends LexerBase {
                     this.currentToken = RobotTokenTypes.RESERVED_WORD;
                 } else if (isVariable(this.position)) {
                     goToVariableEnd();
-                    if (isVariableDefinition(this.position)) {
+                    if (isTestTemplate){
+                        this.currentToken = RobotTokenTypes.VARIABLE;
+
+                    } else if (isVariableDefinition(this.position)) {
 //                        goToNextNewLineOrSuperSpace();
                         this.currentToken = RobotTokenTypes.VARIABLE_DEFINITION;
                         this.level.push(VARIABLE_DEFINITION);
@@ -247,7 +261,11 @@ public class RobotLexer extends LexerBase {
                         if (this.keywordProvider.isSyntaxOfType(RobotTokenTypes.BRACKET_SETTING, word)) {
                             this.currentToken = RobotTokenTypes.BRACKET_SETTING;
                             if (this.keywordProvider.isSyntaxFollowedByKeyword(word)) {
-                                this.level.push(SYNTAX);
+                                if(word.contains("[Template]")){
+                                    this.level.push(TEMPLATE_SYNTAX);
+                                }else{
+                                    this.level.push(SYNTAX);
+                                }
                             } else if (this.keywordProvider.isSyntaxFollowedByVariableDefinition(word)) {
                                 this.level.push(SETTINGS);
                             } else if (this.keywordProvider.isSyntaxFollowedByString(word)) {
@@ -256,7 +274,9 @@ public class RobotLexer extends LexerBase {
                                 goToEndOfLine();
                                 this.currentToken = RobotTokenTypes.ERROR;
                             }
-                        } else {
+                        } else if (isTestTemplate && parentState == TEST_CASES_HEADING){
+                            this.currentToken = RobotTokenTypes.ARGUMENT;
+                        }else {
                             this.currentToken = RobotTokenTypes.KEYWORD;
                             this.level.push(KEYWORD);
                             if (!isSuperSpaceOrNewline(this.position)) {
@@ -313,12 +333,24 @@ public class RobotLexer extends LexerBase {
                     } else if (KEYWORD == state && KEYWORD == parentState) {
                         goToNextNewLineOrSuperSpaceOrVariable();
                         this.currentToken = RobotTokenTypes.KEYWORD;
-                    }  else {
+                    } else if (KEYWORD == state && TEMPLATE_SYNTAX == parentState){
+                        //if not super space -> new test case -> pop out to test case level
+                        //if super space -> still in template -> argument
+                        if(!isSuperSpacePrevious()){
+                            this.level.pop();
+                            goToLastNewLine();
+                            advance();
+                            advance();
+                        }else{
+                            goToNextNewLineOrSuperSpace();
+                            this.currentToken = RobotTokenTypes.ARGUMENT;
+                        }
+                    } else {
                         goToNextNewLineOrSuperSpaceOrVariable();
                         this.currentToken = RobotTokenTypes.ARGUMENT;
                     }
                 }
-            } else if (SYNTAX == state) {
+            } else if (SYNTAX == state|| TEMPLATE_SYNTAX == state) {
                 if (isSuperSpace(this.position)) {
                     skipWhitespace();
                     this.currentToken = RobotTokenTypes.WHITESPACE;
@@ -524,6 +556,12 @@ public class RobotLexer extends LexerBase {
     private void goToNextNewLineOrSuperSpace() {
         while (this.position < this.endOffset && !isSuperSpaceOrNewline(this.position)) {
             this.position++;
+        }
+    }
+
+    private void goToLastNewLine() {
+        while (this.position > 0 && !isNewLine(this.position)) {
+            this.position--;
         }
     }
 
