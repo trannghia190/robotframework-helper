@@ -1,3 +1,10 @@
+## [1.2.7.1]
+### Changed
+- Change show result log button
+### Fixed
+- Fix some bugs of parsing template
+- Fix bug of not changing params when run same test case
+
 ## [1.2.7]
 ### Added
 - Support the test templates

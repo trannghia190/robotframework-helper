@@ -334,15 +334,17 @@ public class RobotLexer extends LexerBase {
                         goToNextNewLineOrSuperSpaceOrVariable();
                         this.currentToken = RobotTokenTypes.KEYWORD;
                     } else if (KEYWORD == state && TEMPLATE_SYNTAX == parentState){
-                        //if not super space -> new test case -> pop out to test case level
+                        //if is start of a new line without super space -> new test case -> pop out to test case level
                         //if super space -> still in template -> argument
-                        if(!isSuperSpacePrevious()){
+                        if(!isSuperSpacePrevious() && isOnlyWhitespaceToPreviousLine(this.position-1)){
                             this.level.pop();
+                            int tempPosition = this.position;
                             goToLastNewLine();
-                            advance();
-                            advance();
+                            while (position <= tempPosition){
+                                advance();
+                            }
                         }else{
-                            goToNextNewLineOrSuperSpace();
+                            goToNextNewLineOrSuperSpaceOrVariable();
                             this.currentToken = RobotTokenTypes.ARGUMENT;
                         }
                     } else {

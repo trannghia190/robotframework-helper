@@ -27,13 +27,14 @@ import com.intellij.openapi.projectRoots.Sdk;
 import com.intellij.openapi.roots.ProjectRootManager;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiElement;
+import com.intellij.ui.tabs.impl.JBTabsImpl;
 import com.jetbrains.python.run.PythonConfigurationType;
 import com.jetbrains.python.run.PythonRunConfiguration;
 import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.NotNull;
 
-import javax.swing.JComponent;
-import java.awt.BorderLayout;
+import javax.swing.*;
+import java.awt.*;
 import java.util.Arrays;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -159,7 +160,7 @@ public class RunTestCaseAction extends AnAction {
         if (!scriptName.toLowerCase().startsWith("robot")){
             name += " (" + scriptName.split("\\.")[0] + ")";
         }
-
+        name = StringUtils.join("[", displayName, "]"," ", name);
         RunManager runManager = RunManager.getInstance(project);
         RunnerAndConfigurationSettings configurationSettings = runManager.findConfigurationByTypeAndName(PythonConfigurationType.getInstance().getId(), name);
         PythonRunConfiguration runConfig = null;
@@ -191,15 +192,27 @@ public class RunTestCaseAction extends AnAction {
             ExecutionEnvironmentBuilder environmentBuilder = ExecutionEnvironmentBuilder.create(executor, runConfig);
             ExecutionEnvironment environment = environmentBuilder.build(descriptor -> {
                 ConsoleView consoleView = (ConsoleView) descriptor.getExecutionConsole();
-                JComponent consoleComponent = consoleView.getComponent();
-                DefaultActionGroup actionGroup = new DefaultActionGroup();
-                actionGroup.add(new ShowResultAction());
-                ActionToolbar actionToolbar = ActionManager.getInstance().createActionToolbar("MyToolbar", actionGroup, true);
-                consoleComponent.add(actionToolbar.getComponent(), BorderLayout.PAGE_START);
-                consoleComponent.revalidate();
-                consoleComponent.repaint();
+                //JComponent consoleComponent = consoleView.getComponent();
+//                JComponent consoleComponent = (JComponent) consoleView.getComponent().getParent().getParent().getParent().getParent().getParent().getParent().getParent().getComponent(0);
+//                JComponent consoleComponent = (JComponent) consoleView.getComponent().getParent().getParent().getComponent(4);
+//                JComponent consoleComponent = (JComponent) consoleView.getComponent().getParent().getParent().getComponent(3);
+                Component[] components = consoleView.getComponent().getParent().getParent().getComponents();
+                for (Component component : components) {
+                    if (component instanceof JBTabsImpl.Toolbar){
+                        JComponent consoleComponent = (JComponent) component;
+                        DefaultActionGroup actionGroup = new DefaultActionGroup();
+                        actionGroup.add(new ShowResultAction());
+                        ActionToolbar actionToolbar = ActionManager.getInstance().createActionToolbar("MyToolbar", actionGroup, true);
+                        consoleComponent.add(actionToolbar.getComponent(), BorderLayout.PAGE_START);
+                        consoleComponent.revalidate();
+                        consoleComponent.repaint();
+                        break;
+                    }
+                }
 
+//                ActionToolbar actionToolbar = ((ActionToolbar)((JComponent)consoleComponent).getComponent(0)); // get action toolbar
             });
+
             //Execute
             runner.execute(environment);
         } catch (Exception ex) {

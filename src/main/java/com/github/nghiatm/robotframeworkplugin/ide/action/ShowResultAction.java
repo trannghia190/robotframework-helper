@@ -15,7 +15,7 @@ import java.io.IOException;
 public class ShowResultAction extends AnAction {
 
     public ShowResultAction(){
-        super("Open Result", "Open Result In Browser", AllIcons.General.Web);
+        super("Open Result", "Open Result In Browser", AllIcons.Actions.Show);
     }
     @Override
     public void actionPerformed(@NotNull AnActionEvent e) {

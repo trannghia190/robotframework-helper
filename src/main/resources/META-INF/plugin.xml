@@ -198,5 +198,12 @@
                           relative-to-action="com.github.nghiatm.robotframeworkplugin.ide.action.RunActionGroup"
                           anchor="after"/>
         </group>
+
+        <action id="com.github.nghiatm.robotframeworkplugin.ide.action.ShowResultAction"
+                class="com.github.nghiatm.robotframeworkplugin.ide.action.ShowResultAction"
+                text="Show Test Result"
+                icon="AllIcons.Actions.Show"
+        >
+        </action>
     </actions>
 </idea-plugin>
