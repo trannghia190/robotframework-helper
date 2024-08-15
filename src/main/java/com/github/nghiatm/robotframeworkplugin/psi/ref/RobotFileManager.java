@@ -56,8 +56,8 @@ public class RobotFileManager {
         resource = replacePredefinedVariables(resource, project);
         String[] file = getFilename(resource, "");
         String path = file[0];
-            if(!path.startsWith("/") && !path.startsWith(".")){
-                path="./"+path;
+        if(!path.startsWith("/") && !path.startsWith(".") && !path.contains(":/")){
+            path="./"+path;
         }
         if (path.contains("./")) {
             // contains a relative path

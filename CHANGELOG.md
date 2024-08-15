@@ -1,3 +1,7 @@
+## [1.2.7.2]
+### Fixed
+- Fix issue of Resource with absolute path on WinOS https://github.com/trannghia190/robotframework-helper/issues/8
+
 ## [1.2.7.1]
 ### Changed
 - Change show result log button
