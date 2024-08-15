@@ -1,3 +1,7 @@
+## [1.2.7.3]
+### Fixed
+- Compatible with IntelliJ IDEA 2024.2
+
 ## [1.2.7.2]
 ### Fixed
 - Fix issue of Resource with absolute path on WinOS https://github.com/trannghia190/robotframework-helper/issues/8

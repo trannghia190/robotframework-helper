@@ -27,7 +27,6 @@ import com.intellij.openapi.projectRoots.Sdk;
 import com.intellij.openapi.roots.ProjectRootManager;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiElement;
-import com.intellij.ui.tabs.impl.JBTabsImpl;
 import com.jetbrains.python.run.PythonConfigurationType;
 import com.jetbrains.python.run.PythonRunConfiguration;
 import org.apache.commons.lang3.StringUtils;
@@ -198,7 +197,7 @@ public class RunTestCaseAction extends AnAction {
 //                JComponent consoleComponent = (JComponent) consoleView.getComponent().getParent().getParent().getComponent(3);
                 Component[] components = consoleView.getComponent().getParent().getParent().getComponents();
                 for (Component component : components) {
-                    if (component instanceof JBTabsImpl.Toolbar){
+                    if (component instanceof JPanel && ((JPanel) component).getComponentCount() > 0 && ((JPanel) component).getComponent(0) instanceof ActionToolbar){
                         JComponent consoleComponent = (JComponent) component;
                         DefaultActionGroup actionGroup = new DefaultActionGroup();
                         actionGroup.add(new ShowResultAction());

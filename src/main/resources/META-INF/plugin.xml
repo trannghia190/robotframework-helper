@@ -144,6 +144,9 @@
                                   implementationClass="com.github.nghiatm.robotframeworkplugin.ide.execution.RobotRunLineMarkerProvider"/>
 
 
+        <notificationGroup id="robotframework.helper.debug"
+                           displayType="NONE"
+                           key="robotframework.helper.debug"/>
     </extensions>
 
     <actions>
