@@ -226,7 +226,7 @@ public class RobotFileManager {
 
         Map files = Arrays.stream(FilenameIndex.getFilesByName(project, fileName, search))
                 .map(f -> new Pair<String, PsiFile>(f.getOriginalFile().getVirtualFile().getCanonicalPath(), f))
-                .collect(Collectors.toMap(p->p.getFirst(), p-> p.getSecond()));
+                .collect(Collectors.toMap(p->p.getFirst(), p-> p.getSecond(), (a, b) -> a));
         StringBuilder builder = new StringBuilder();
         builder.append(path);
         builder.append(fileName);

@@ -1,3 +1,13 @@
+## [1.2.7.5]
+### Added
+- Add Full Capitalize option for Keyword Name: Preferences -> Languages & Frameworks -> Robot Options -> Other -> Full Capitalize
+### Fixed
+- Fix issue https://github.com/trannghia190/robotframework-helper/issues/10
+
+## [1.2.7.4]
+### Fixed
+- Fix issue https://github.com/trannghia190/robotframework-helper/issues/9
+
 ## [1.2.7.3]
 ### Fixed
 - Compatible with IntelliJ IDEA 2024.2

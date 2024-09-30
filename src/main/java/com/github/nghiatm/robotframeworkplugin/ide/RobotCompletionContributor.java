@@ -28,6 +28,7 @@ import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import com.intellij.util.ProcessingContext;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.text.WordUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -224,14 +225,21 @@ public class RobotCompletionContributor extends CompletionContributor {
         }
         RobotFile robotFile = (RobotFile) file;
 
-        boolean capitalize = RobotOptionsProvider.getInstance(robotFile.getProject()).capitalizeKeywords();
-        addKeywordsToResult(robotFile.getDefinedKeywords(), result, capitalize, false);
+        int capitalizeType = 0;
+        boolean capitalize = RobotOptionsProvider.getInstance().capitalizeKeywords();
+        if(capitalize){
+            capitalizeType = 1;
+            if(RobotOptionsProvider.getInstance().fullCapitalizeKeywords()){
+                capitalizeType = 2;
+            }
+        }
+        addKeywordsToResult(robotFile.getDefinedKeywords(), result, capitalizeType, false);
 
         boolean includeTransitive = RobotOptionsProvider.getInstance(file.getProject()).allowTransitiveImports();
         Collection<KeywordFile> importedFiles = robotFile.getImportedFiles(includeTransitive);
         for (KeywordFile f : importedFiles) {
             if (f.getImportType() == ImportType.LIBRARY || f.getImportType() == ImportType.RESOURCE) {
-                addKeywordsToResult(f.getDefinedKeywords(), result, capitalize, true);
+                addKeywordsToResult(f.getDefinedKeywords(), result, capitalizeType, true);
             }
         }
     }
@@ -284,11 +292,21 @@ public class RobotCompletionContributor extends CompletionContributor {
 
     private static void addKeywordsToResult(final Collection<DefinedKeyword> keywords,
                                             final CompletionResultSet result,
-                                            boolean capitalize, boolean addNamespace) {
+                                            int capitalize, boolean addNamespace) {
         for (DefinedKeyword keyword : keywords) {
             String text = keyword.getKeywordName();
-            String lookupString = capitalize ? StringUtils.capitalize(text) : text;
-            String[] lookupStrings = {text, StringUtils.capitalize(text), text.toLowerCase()};
+            String lookupString;
+            switch (capitalize){
+                case 1:
+                    lookupString = StringUtils.capitalize(text);
+                    break;
+                case 2:
+                    lookupString = WordUtils.capitalizeFully(text);
+                    break;
+                default:
+                    lookupString = text;
+            }
+            String[] lookupStrings = {text, StringUtils.capitalize(text), WordUtils.capitalizeFully(text), text.toLowerCase()};
             LookupElement element = TailTypeDecorator.withTail(
                     LookupElementBuilder.create(lookupString)
                             .withLookupStrings(Arrays.asList(lookupStrings))

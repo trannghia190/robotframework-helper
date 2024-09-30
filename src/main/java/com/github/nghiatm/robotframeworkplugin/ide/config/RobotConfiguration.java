@@ -14,6 +14,7 @@ import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableModel;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * @author mrubino
@@ -41,6 +42,7 @@ public class RobotConfiguration implements SearchableConfigurable, Configurable.
     private JTextField txtOutputDir;
     private JCheckBox enablePabotRunCheckBox;
     private JSpinner numberOfProcessesSpinner;
+    private JCheckBox fullCapitalizeKeywords;
 
     public RobotConfiguration() {
         this.provider = getOptionProvider();
@@ -83,6 +85,8 @@ public class RobotConfiguration implements SearchableConfigurable, Configurable.
     @Nullable
     @Override
     public JComponent createComponent() {
+        this.capitalizeKeywords.addActionListener(e -> fullCapitalizeKeywords.setEnabled(capitalizeKeywords.isSelected()));
+
         this.execVariablesTable.setEnabled(true);
         this.addVariableBtn.addActionListener(e -> ((DefaultTableModel) execVariablesTable.getModel()).addRow(new String[]{"",""}));
 
@@ -101,13 +105,14 @@ public class RobotConfiguration implements SearchableConfigurable, Configurable.
                     provider.allowTransitiveImports() != this.allowTransitiveImports.isSelected() ||
                     provider.allowGlobalVariables() != this.allowGlobalVariables.isSelected() ||
                     provider.capitalizeKeywords() != this.capitalizeKeywords.isSelected() ||
+                    provider.fullCapitalizeKeywords() != this.fullCapitalizeKeywords.isSelected() ||
                     provider.inlineVariableSearch() != this.inlineVariableSearch.isSelected()||
                     provider.getExecVariables().size() != this.execVariablesTable.getRowCount() || isVariablesChange(provider.getExecVariables(), this.execVariablesTable.getModel()) ||
                     provider.getReplacementVariables().size() != this.replacementVariables.getRowCount() || isVariablesChange(provider.getReplacementVariables(), this.replacementVariables.getModel()) ||
                     provider.getExecParamsTemplate().size() != this.paramTemplatesTbl.getRowCount() || isVariablesChange(provider.getExecParamsTemplate(), this.paramTemplatesTbl.getModel()) ||
                     provider.searchChildKeywords() != this.searchChildKeywords.isSelected() ||
                     provider.expandSuperSpaces() != this.expandSuperSpaces.isSelected() ||
-                    provider.getOutputDir() != this.txtOutputDir.getText() ||
+                    !Objects.equals(provider.getOutputDir(), this.txtOutputDir.getText()) ||
                     provider.getIsEnablePabot() != this.enablePabotRunCheckBox.isSelected() ||
                     provider.getNumberOfPabotProcess() != this.numberOfProcessesSpinner.getValue()
                     ;
@@ -142,9 +147,11 @@ public class RobotConfiguration implements SearchableConfigurable, Configurable.
             provider.setTransitiveImports(this.allowTransitiveImports.isSelected());
             provider.setGlobalVariables(this.allowGlobalVariables.isSelected());
             provider.setCapitalizeKeywords(this.capitalizeKeywords.isSelected());
+            provider.setFullCapitalizeKeywords(this.fullCapitalizeKeywords.isSelected());
             provider.setInlineVariableSearch(this.inlineVariableSearch.isSelected());
             provider.setSearchChildKeywords(this.searchChildKeywords.isSelected());
             provider.setOutputDir(this.txtOutputDir.getText().trim());
+            provider.setExpandSuperSpaces(this.expandSuperSpaces.isSelected());
 
             provider.setIsEnablePabot(this.enablePabotRunCheckBox.isSelected());
             provider.setNumberOfPabotProcess((Integer) (this.numberOfProcessesSpinner.getModel()).getValue());
@@ -163,7 +170,7 @@ public class RobotConfiguration implements SearchableConfigurable, Configurable.
         for(int i=0; i<rowCount;i++) {
             String key = (String) tableModel.getValueAt(i, 0);
             String value = (String) tableModel.getValueAt(i, 1);
-            if(key!= null && value!= null && key.trim().length()>0 && value.trim().length()>0)
+            if(key!= null && value!= null && !key.trim().isEmpty() && !value.trim().isEmpty())
                 variables.put(key,  value);
         }
         return variables;
@@ -176,6 +183,8 @@ public class RobotConfiguration implements SearchableConfigurable, Configurable.
             this.allowTransitiveImports.setSelected(provider.allowTransitiveImports());
             this.allowGlobalVariables.setSelected(provider.allowGlobalVariables());
             this.capitalizeKeywords.setSelected(provider.capitalizeKeywords());
+            this.fullCapitalizeKeywords.setSelected(provider.fullCapitalizeKeywords());
+            this.fullCapitalizeKeywords.setEnabled(provider.capitalizeKeywords());
             this.inlineVariableSearch.setSelected(provider.inlineVariableSearch());
             this.searchChildKeywords.setSelected(provider.searchChildKeywords());
             this.expandSuperSpaces.setSelected(provider.expandSuperSpaces());

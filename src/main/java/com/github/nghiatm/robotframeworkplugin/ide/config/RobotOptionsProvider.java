@@ -28,6 +28,7 @@ public class RobotOptionsProvider implements PersistentStateComponent<RobotOptio
         public boolean globalVariables = true;
         public boolean debug = false;
         public boolean capitalizeKeywords = true;
+        public boolean fullCapitalizeKeywords = false;
         public boolean inlineVariableSearch = false;
         public boolean searchChildKeywords = true;
         public boolean expandSuperSpaces = true;
@@ -76,6 +77,7 @@ public class RobotOptionsProvider implements PersistentStateComponent<RobotOptio
         this.state.transitiveImports = state.transitiveImports;
         this.state.globalVariables = state.globalVariables;
         this.state.capitalizeKeywords = state.capitalizeKeywords;
+        this.state.fullCapitalizeKeywords = state.fullCapitalizeKeywords;
         this.state.inlineVariableSearch = state.inlineVariableSearch;
         this.state.execVariables = state.execVariables;
         this.state.replacementVariables = state.replacementVariables;
@@ -188,6 +190,14 @@ public class RobotOptionsProvider implements PersistentStateComponent<RobotOptio
 
     public void setCapitalizeKeywords(boolean capitalizeKeywords) {
         this.state.capitalizeKeywords = capitalizeKeywords;
+    }
+
+    public boolean fullCapitalizeKeywords() {
+        return this.state.fullCapitalizeKeywords;
+    }
+
+    public void setFullCapitalizeKeywords(boolean fullCapitalizeKeywords) {
+        this.state.fullCapitalizeKeywords = fullCapitalizeKeywords;
     }
 
     public boolean inlineVariableSearch() {
