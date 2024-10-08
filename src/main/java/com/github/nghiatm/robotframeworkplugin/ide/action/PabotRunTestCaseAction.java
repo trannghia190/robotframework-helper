@@ -203,6 +203,9 @@ public class PabotRunTestCaseAction extends RunTestCaseAction {
             result += " --testlevelsplit";
         }
 
+        //color
+        result += " -C ansi";
+
         //add output dir
         String outputDir = RobotOptionsProvider.getInstance(project).getOutputDir();
         if (StringUtils.isNotBlank(outputDir)) {

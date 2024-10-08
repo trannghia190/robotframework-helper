@@ -278,7 +278,7 @@ public class RunTestCaseAction extends AnAction {
 
     @NotNull
     protected String getGeneralParams(Project project) {
-        String result = "";
+        String result = " -C ansi";
 
         //add output dir
         String outputDir = RobotOptionsProvider.getInstance(project).getOutputDir();
