@@ -1,6 +1,13 @@
-## [1.2.7.5]
+## [1.2.8]
+### Added
+- Add --pythonpath config (https://github.com/trannghia190/robotframework-helper/issues/13)
+- Allow to add additional path to resolve keyword references
 ### Changed
+- Update UI components
 - Support ANSI highlighter in console output (https://github.com/trannghia190/robotframework-helper/issues/12)
+- Optimize keyword references finding performance
+### Fixed
+- Fix some bugs relate to run from keyword and resolve keyword references
 
 ## [1.2.7.5]
 ### Added

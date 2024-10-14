@@ -60,9 +60,20 @@ public class RobotRunnerConfigurationProducer extends LazyRunConfigurationProduc
     private static String getRunParameters(ConfigurationContext context, Map<String, String> variables, Map<String, String> templates, @NotNull Ref<PsiElement> sourceElement) {
         String variableString = "";
         //add output dir
-        String outputDir = RobotOptionsProvider.getInstance(context.getProject()).getOutputDir();
+        String outputDir = RobotOptionsProvider.getInstance().getOutputDir();
         if(StringUtils.isNotBlank(outputDir)){
             variableString += " --outputdir "+ outputDir;
+        }
+
+        //color
+        variableString += " -C ansi";
+
+        //add pythonPath
+        String[] pythonPaths = RobotOptionsProvider.getInstance().getPythonPath().split(";");
+        for(String pythonPath: pythonPaths){
+            if (StringUtils.isNotBlank(pythonPath)) {
+                variableString += " --pythonpath " + pythonPath;
+            }
         }
 
         if (templates.size() >= 1){
@@ -107,7 +118,7 @@ public class RobotRunnerConfigurationProducer extends LazyRunConfigurationProduc
     public boolean isConfigurationFromContext(@NotNull RunConfiguration runConfigObj,
                                               @NotNull ConfigurationContext context) {
         if (isValidRobotExecutableScript(context)) {
-            Map<String, String> variables = RobotOptionsProvider.getInstance(context.getProject()).getExecVariables();
+            Map<String, String> variables = RobotOptionsProvider.getInstance().getExecVariables();
 
             PythonRunConfiguration runConfig = (PythonRunConfiguration) runConfigObj;
 //                String runParam = getRunParameters(context, variables);

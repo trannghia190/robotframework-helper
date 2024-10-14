@@ -1,6 +1,7 @@
 package com.github.nghiatm.robotframeworkplugin.psi.ref;
 
 import com.github.nghiatm.robotframeworkplugin.ide.config.RobotOptionsProvider;
+import com.github.nghiatm.robotframeworkplugin.psi.RobotFeatureFileType;
 import com.github.nghiatm.robotframeworkplugin.psi.dto.ImportType;
 import com.github.nghiatm.robotframeworkplugin.psi.element.Argument;
 import com.github.nghiatm.robotframeworkplugin.psi.element.DefinedKeyword;
@@ -11,17 +12,24 @@ import com.github.nghiatm.robotframeworkplugin.psi.element.KeywordInvokable;
 import com.github.nghiatm.robotframeworkplugin.psi.element.KeywordStatement;
 import com.github.nghiatm.robotframeworkplugin.psi.element.RobotFile;
 import com.github.nghiatm.robotframeworkplugin.psi.element.VariableDefinition;
+import com.intellij.openapi.project.Project;
+import com.intellij.openapi.vfs.LocalFileSystem;
+import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
+import com.intellij.psi.PsiManager;
 import com.intellij.psi.PsiReference;
 import org.jetbrains.annotations.Nullable;
 
+import java.nio.file.Paths;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 
 /**
  * @author mrubino
@@ -57,35 +65,74 @@ public class ResolverUtils {
         } else if (keywordText.equals("RETURN")) {
             keywordText = "Return From Keyword";
         }
-        RobotFile robotFile = (RobotFile) file;
-//        LogUtil.debug("Find ["+keywordText+"] in same file", "ResolverUtils", "resolveKeywordFromFile", file.getProject());
-        for (DefinedKeyword keyword : robotFile.getDefinedKeywords()) {
-            if (keyword.matches(keywordText)) {
-                return keyword.reference();
-            }
+        if(keywordText.contains("=")){
+            //validate for not keyword name
+            return null;
         }
-        boolean includeTransitive = RobotOptionsProvider.getInstance(file.getProject()).allowTransitiveImports();
-        Set<KeywordFile> importFiles = robotFile.getImportedFiles(includeTransitive).stream().collect(Collectors.toSet());
-//        LogUtil.debug("Find ["+keywordText+"] in imported files: " + importFilesSet, "ResolverUtils", "resolveKeywordFromFile", file.getProject());
-        for (KeywordFile imported : importFiles) {
-            if (imported.getImportType() == ImportType.RESOURCE) {
-                for (DefinedKeyword keyword : imported.getDefinedKeywords()) {
-                    if (keyword.matches(keywordText)) {
-                        return keyword.reference();
-                    }
-                }
+
+        RobotFile currentRobotFile = (RobotFile) file;
+        PsiElement result = doResolveKeyword(currentRobotFile.getProject(), keywordText, Collections.singleton(currentRobotFile), true);
+        if (result == null){
+            String[] additionalPaths = RobotOptionsProvider.getInstance().getAdditionalResolveImport().split(";");
+            Set<RobotFile> robotFiles = new HashSet<>();
+
+            for(String path : additionalPaths){
+                robotFiles.addAll(getAllFilesInFolder(file.getProject(), path));
             }
+            result = doResolveKeyword(file.getProject(), keywordText, robotFiles, false);
         }
+
+        return result;
+    }
+
+    private static PsiElement doResolveKeyword(Project project, String keywordText, Set<RobotFile> robotFiles, boolean isIncludeBuiltin){
+        Set<KeywordFile> importFiles = new HashSet<>();
+        for (RobotFile robotFile : robotFiles) {
+            // Search in the current file
+            @Nullable String finalKeywordText = keywordText;
+            Optional<DefinedKeyword> match = robotFile.getDefinedKeyword(finalKeywordText);
+            if (match.isPresent()) return match.get().reference();
+
+            // Include transitive imports based on the project options
+            boolean includeTransitive = RobotOptionsProvider.getInstance(project).allowTransitiveImports();
+            importFiles.addAll(robotFile.getImportedFiles(includeTransitive, isIncludeBuiltin));
+
+        }
+        // Search in imported files
         for (KeywordFile imported : importFiles) {
-            if (imported.getImportType() == ImportType.LIBRARY) {
-                for (DefinedKeyword keyword : imported.getDefinedKeywords()) {
-                    if (keyword.matches(keywordText)) {
-                        return keyword.reference();
-                    }
-                }
+            if (imported.getImportType() == ImportType.RESOURCE || imported.getImportType() == ImportType.LIBRARY) {
+                Optional<DefinedKeyword> match = imported.getDefinedKeyword(keywordText);
+                if (match.isPresent()) return match.get().reference();
             }
         }
         return null;
+    }
+
+    // Method to get all files in a folder recursively
+    public static List<RobotFile> getAllFilesInFolder(Project project, String folderPath) {
+        VirtualFile targetFolder = LocalFileSystem.getInstance().findFileByNioFile(Paths.get(folderPath));
+
+        List<RobotFile> fileList = new ArrayList<>();
+        if (targetFolder != null && targetFolder.isDirectory()) {
+            getAllFiles(project, targetFolder, fileList); // Recursively gather all files
+        }
+        return fileList;
+    }
+
+    // Helper method to recursively add files to the list
+    private static void getAllFiles(Project project, VirtualFile folder, List<RobotFile> fileList) {
+        for (VirtualFile file : folder.getChildren()) {
+            if (file.isDirectory()) {
+//                getAllFiles(file, fileList); // Recurse for subdirectories
+            } else {
+                if(file.getFileType() instanceof RobotFeatureFileType){
+                    RobotFile robotFile = (RobotFile) PsiManager.getInstance(project).findFile(file);
+                    if(robotFile != null){
+                        fileList.add(robotFile); // Add files to the list
+                    }
+                }
+            }
+        }
     }
 
     @Nullable

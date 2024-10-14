@@ -83,7 +83,18 @@ public class RobotFileManager {
 
         debug(resource, "Attempting global search (keywords)", project);
         result = findGlobalFile(resource, path, file[1], project, originalElement);
-            if(result!= null){
+
+        if(result == null && !file[0].startsWith("/") && !file[0].contains(":/")){
+            String[] pythonPaths = RobotOptionsProvider.getInstance().getPythonPath().split(";");
+            for(String pythonPath : pythonPaths){
+                String pythonSourcePath = pythonPath.concat(file[0].replace(".", "")).concat("/");
+                result = findGlobalFile(resource, pythonSourcePath, file[1], project, originalElement);
+                if (result != null) break;
+            }
+
+        }
+
+        if(result!= null){
             LogUtil.debug("Found: "+ result, "RobotFileManager", "findRobot", project);
             addToCache(result, result.getContainingFile().getOriginalFile().getVirtualFile().getCanonicalPath());
         }

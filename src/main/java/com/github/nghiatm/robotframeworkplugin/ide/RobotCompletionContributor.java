@@ -236,7 +236,7 @@ public class RobotCompletionContributor extends CompletionContributor {
         addKeywordsToResult(robotFile.getDefinedKeywords(), result, capitalizeType, false);
 
         boolean includeTransitive = RobotOptionsProvider.getInstance(file.getProject()).allowTransitiveImports();
-        Collection<KeywordFile> importedFiles = robotFile.getImportedFiles(includeTransitive);
+        Collection<KeywordFile> importedFiles = robotFile.getImportedFiles(includeTransitive, true);
         for (KeywordFile f : importedFiles) {
             if (f.getImportType() == ImportType.LIBRARY || f.getImportType() == ImportType.RESOURCE) {
                 addKeywordsToResult(f.getDefinedKeywords(), result, capitalizeType, true);
@@ -255,7 +255,7 @@ public class RobotCompletionContributor extends CompletionContributor {
         // following code done in RobotFileImpl.getDefinedVariables()
         // bug: following will add variable in "Library xx.py" which should not
         boolean includeTransitive = RobotOptionsProvider.getInstance(file.getProject()).allowTransitiveImports();
-        Collection<KeywordFile> importedFiles = robotFile.getImportedFiles(includeTransitive);
+        Collection<KeywordFile> importedFiles = robotFile.getImportedFiles(includeTransitive, true);
         for (KeywordFile f : importedFiles) {
             addVariablesToResult(f.getDefinedVariables(), result, position);
         }

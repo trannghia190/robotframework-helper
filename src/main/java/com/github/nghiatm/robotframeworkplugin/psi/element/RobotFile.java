@@ -5,6 +5,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Collection;
+import java.util.Optional;
 
 /**
  * @author Stephen Abrams
@@ -16,6 +17,8 @@ public interface RobotFile extends PsiFile {
      */
     @NotNull
     Collection<DefinedKeyword> getDefinedKeywords();
+
+    Optional<DefinedKeyword> getDefinedKeyword(String name);
 
     /**
      * @return all files that contain references to invoked keywords and used variables.
@@ -30,7 +33,7 @@ public interface RobotFile extends PsiFile {
      * @return a collection of keyword files that this files knows about.
      */
     @NotNull
-    Collection<KeywordFile> getImportedFiles(boolean includeTransitive);
+    Collection<KeywordFile> getImportedFiles(boolean includeTransitive, boolean isIncludeBuiltin);
 
     @NotNull
     Collection<DefinedVariable> getDefinedVariables();

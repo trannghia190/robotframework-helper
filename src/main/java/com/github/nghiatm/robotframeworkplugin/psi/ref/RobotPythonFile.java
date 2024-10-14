@@ -12,6 +12,7 @@ import com.github.nghiatm.robotframeworkplugin.psi.util.PythonParser;
 import com.github.nghiatm.robotframeworkplugin.psi.util.ReservedVariable;
 import com.github.nghiatm.robotframeworkplugin.psi.util.ReservedVariableScope;
 import com.intellij.openapi.project.Project;
+import com.intellij.openapi.vfs.VirtualFile;
 import com.jetbrains.python.psi.PyClass;
 import com.jetbrains.python.psi.PyFile;
 import com.jetbrains.python.psi.PyFunction;
@@ -23,6 +24,9 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
+
+import static com.github.nghiatm.robotframeworkplugin.psi.ref.PythonResolver.mapRobotKeywordToPythonFunction;
 
 /**
  * @author mrubino
@@ -87,6 +91,18 @@ public class RobotPythonFile extends RobotPythonWrapper implements KeywordFile, 
         return results;
     }
 
+    @Override
+    public Optional<DefinedKeyword> getDefinedKeyword(String name) {
+        PyFunction pyFunction = pythonFile.findTopLevelFunction(mapRobotKeywordToPythonFunction(name));
+        if (pyFunction != null){
+            return Optional.of(new KeywordDto(pyFunction, this.library, name, PythonParser.keywordHasArguments(pyFunction)));
+        }else{
+            PyTargetExpression targetExpression = pythonFile.findTopLevelAttribute(mapRobotKeywordToPythonFunction(name));
+            return targetExpression == null ? Optional.empty() : Optional.of(new KeywordDto(targetExpression, this.library, name, false));
+        }
+//        return Optional.empty();
+    }
+
     @NotNull
     @Override
     public Collection<DefinedVariable> getDefinedVariables() {
@@ -123,6 +139,11 @@ public class RobotPythonFile extends RobotPythonWrapper implements KeywordFile, 
     @Override
     public Collection<KeywordFile> getImportedFiles(boolean includeTransitive) {
         return Collections.emptyList();
+    }
+
+    @Override
+    public @NotNull VirtualFile getVirtualFile() {
+        return this.pythonFile.getVirtualFile();
     }
 
     @Override

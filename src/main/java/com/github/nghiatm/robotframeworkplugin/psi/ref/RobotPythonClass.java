@@ -7,12 +7,16 @@ import com.github.nghiatm.robotframeworkplugin.psi.element.KeywordFile;
 import com.github.nghiatm.robotframeworkplugin.psi.util.PerformanceCollector;
 import com.github.nghiatm.robotframeworkplugin.psi.util.PerformanceEntity;
 import com.intellij.openapi.project.Project;
+import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.psi.PsiElement;
 import com.jetbrains.python.psi.PyClass;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.Optional;
+import java.util.WeakHashMap;
 
 /**
  * @author mrubino
@@ -23,6 +27,8 @@ public class RobotPythonClass extends RobotPythonWrapper implements KeywordFile,
     private final PyClass pythonClass;
     private final ImportType importType;
     private final String originalLibrary;
+
+    private final WeakHashMap<String, PsiElement> keywordCache = new WeakHashMap<>();
 
 
     public RobotPythonClass(@NotNull String library,@NotNull String originalLibrary, @NotNull PyClass pythonClass, @NotNull ImportType importType) {
@@ -40,6 +46,16 @@ public class RobotPythonClass extends RobotPythonWrapper implements KeywordFile,
         addDefinedKeywords(this.pythonClass, this.library, results);
         debug.complete();
         return results;
+    }
+
+    @Override
+    public Optional<DefinedKeyword> getDefinedKeyword(String name) {
+        if (keywordCache.containsKey(name)) {
+            return Optional.ofNullable((DefinedKeyword) keywordCache.get(name));
+        }
+        Optional<DefinedKeyword> result = getDefinedKeywords().stream().filter(keyword -> keyword.matches(name)|| keyword.matches(PythonResolver.mapRobotKeywordToPythonFunction(name))).findFirst();
+        result.ifPresent(definedKeyword -> keywordCache.put(name, definedKeyword));
+        return result;
     }
 
     @NotNull
@@ -71,6 +87,11 @@ public class RobotPythonClass extends RobotPythonWrapper implements KeywordFile,
     }
 
     @Override
+    public @NotNull VirtualFile getVirtualFile() {
+        return this.pythonClass.getContainingFile().getVirtualFile();
+    }
+
+    @Override
     public boolean equals(Object o) {
         if (this == o) return true;
         if (o == null || getClass() != o.getClass()) return false;
@@ -81,8 +102,9 @@ public class RobotPythonClass extends RobotPythonWrapper implements KeywordFile,
 
     @Override
     public int hashCode() {
+        int file = this.pythonClass.getContainingFile().hashCode();
         int result = this.library.hashCode();
-        result = 31 * result + this.pythonClass.hashCode();
+        result = 31 * result + this.pythonClass.hashCode() + file;
         return result;
     }
 

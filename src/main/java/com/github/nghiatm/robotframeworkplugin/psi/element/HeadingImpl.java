@@ -22,11 +22,13 @@ import com.jetbrains.python.psi.stubs.PyModuleNameIndex;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import javax.swing.Icon;
+import javax.swing.*;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
+import java.util.Optional;
 
 /**
  * @author Stephen Abrams
@@ -158,6 +160,28 @@ public class HeadingImpl extends RobotPsiElementBase implements Heading {
             debug.complete();
         }
         return results;
+    }
+
+
+
+    @Override
+    public Optional<DefinedKeyword> getDefinedKeyword(String keywordName) {
+        Collection<DefinedKeyword> results = this.definedKeywords;
+        if (results == null) {
+            if (!containsKeywordDefinitions()) {
+                return Optional.empty();
+            }
+            return Arrays.stream(getChildren())
+                    .filter(child -> child instanceof DefinedKeyword && ((DefinedKeyword) child).matches(keywordName))
+                    .map(DefinedKeyword.class::cast).findFirst();
+        } else {
+            for (DefinedKeyword keyword : results) {
+                if (keyword.matches(keywordName)) {
+                    return Optional.of(keyword);
+                }
+            }
+        }
+        return Optional.empty();
     }
 
     @NotNull

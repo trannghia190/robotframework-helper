@@ -23,8 +23,12 @@ public class RobotArgumentReference extends PsiReferenceBase<Argument> {
     @Override
     public PsiElement resolve() {
         PsiElement parent = getElement().getParent();
-        // TODO: potentially unsafe cast
         PerformanceCollector debug = new PerformanceCollector((PerformanceEntity) getElement(), "resolve");
+        // Check cache first
+        PsiElement cachedResult = RobotKeywordReference.keywordCache.get(getElement().getPresentableText().trim().toLowerCase());
+        if (cachedResult != null && cachedResult.isValid()) {
+            return cachedResult;
+        }
         PsiElement result = null;
         // we only want to attempt to resolve a resource/library for the first argument
         if (parent instanceof Import) {
@@ -39,6 +43,10 @@ public class RobotArgumentReference extends PsiReferenceBase<Argument> {
             }
         } else if (parent instanceof KeywordStatement) {
             result = resolveKeyword();
+        }
+        // Update cache
+        if(result != null){
+            RobotKeywordReference.keywordCache.put(getElement().getPresentableText().trim().toLowerCase(), result);
         }
         debug.complete();
         return result;
@@ -64,6 +72,9 @@ public class RobotArgumentReference extends PsiReferenceBase<Argument> {
         if(getElement().getPresentableText().endsWith(".yaml")){
             return RobotFileManager.findOtherFiles(getElement().getPresentableText(),
                     getElement().getProject(), getElement());
+        }
+        if(getElement().getPresentableText().endsWith(".robot")){
+            return resolveResource();
         }
         return RobotFileManager.findPython(getElement().getPresentableText(),
                 getElement().getProject(), getElement());

@@ -1,5 +1,6 @@
 package com.github.nghiatm.robotframeworkplugin.psi.ref;
 
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.project.Project;
 import com.intellij.psi.PsiElement;
 import com.jetbrains.python.psi.PyClass;
@@ -174,13 +175,15 @@ public class PythonResolver {
 
     @NotNull
     private static Collection<PyClass> safeFindClass(@NotNull String name, @NotNull Project project) {
-        try {
-            return PyClassNameIndex.find(name, project, true);
-        } catch (NullPointerException | ClassCastException e) {
-            e.printStackTrace();
-            // seems to happen if python plugin dependency is not right in this project
-            return Collections.emptyList();
-        }
+        return ReadAction.compute(() -> {
+            try {
+                return PyClassNameIndex.find(name, project, true);
+            } catch (NullPointerException | ClassCastException e) {
+                e.printStackTrace();
+                // Handle the error gracefully
+                return Collections.emptyList();
+            }
+        });
     }
 
     @NotNull
@@ -192,5 +195,18 @@ public class PythonResolver {
             // seems to happen if python plugin dependency is not right in this project
             return Collections.emptyList();
         }
+    }
+
+    public static String mapRobotKeywordToPythonFunction(String keyword) {
+        // Convert to lowercase
+        String normalized = keyword.toLowerCase();
+
+        // Replace spaces, hyphens, or other delimiters with underscores
+        normalized = normalized.replaceAll("[\\s\\-]+", "_");
+
+        // Remove any characters that are not alphanumeric or underscores
+        normalized = normalized.replaceAll("[^a-zA-Z0-9_]", "");
+
+        return normalized;
     }
 }

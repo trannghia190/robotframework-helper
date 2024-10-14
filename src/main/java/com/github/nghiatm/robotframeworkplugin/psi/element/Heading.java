@@ -5,6 +5,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Collection;
+import java.util.Optional;
 
 /**
  * @author Stephen Abrams
@@ -22,6 +23,8 @@ public interface Heading extends RobotStatement {
 
     @NotNull
     Collection<DefinedKeyword> getDefinedKeywords();
+
+    Optional<DefinedKeyword> getDefinedKeyword(String name);
 
     @NotNull
     Collection<DefinedKeyword> getTestCases();

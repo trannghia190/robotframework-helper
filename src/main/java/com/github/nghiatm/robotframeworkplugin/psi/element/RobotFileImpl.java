@@ -12,6 +12,7 @@ import com.github.nghiatm.robotframeworkplugin.psi.util.PerformanceCollector;
 import com.github.nghiatm.robotframeworkplugin.psi.util.PerformanceEntity;
 import com.github.nghiatm.robotframeworkplugin.psi.util.ReservedVariable;
 import com.intellij.extapi.psi.PsiFileBase;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.fileTypes.FileType;
 import com.intellij.psi.FileViewProvider;
 import com.intellij.psi.PsiElement;
@@ -24,6 +25,10 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
+import java.util.Map;
+import java.util.Optional;
+import java.util.WeakHashMap;
+import java.util.concurrent.CompletableFuture;
 
 import static com.github.nghiatm.robotframeworkplugin.psi.element.HeadingImpl.ROBOT_BUILT_IN;
 
@@ -33,6 +38,8 @@ import static com.github.nghiatm.robotframeworkplugin.psi.element.HeadingImpl.RO
 public class RobotFileImpl extends PsiFileBase implements RobotFile, KeywordFile, PerformanceEntity {
 
     private Collection<Heading> headings;
+    private Map<String, DefinedKeyword> cachedDefinedKeywords = new WeakHashMap<>();
+    private Map<String, Object> cachedUnDefinedKeywords = new WeakHashMap<>();
 
     public RobotFileImpl(FileViewProvider viewProvider) {
         super(viewProvider, RobotLanguage.INSTANCE);
@@ -48,6 +55,8 @@ public class RobotFileImpl extends PsiFileBase implements RobotFile, KeywordFile
     public void subtreeChanged() {
         super.subtreeChanged();
         this.headings = null;
+        this.cachedDefinedKeywords.clear();
+        this.cachedUnDefinedKeywords.clear();
     }
 
     @NotNull
@@ -61,7 +70,7 @@ public class RobotFileImpl extends PsiFileBase implements RobotFile, KeywordFile
         results.addAll(getOwnDefinedVariables());
 
         boolean includeTransitive = RobotOptionsProvider.getInstance(getProject()).allowTransitiveImports();
-        for (KeywordFile imported : getImportedFiles(includeTransitive)) {
+           for (KeywordFile imported :  getImportedFiles(includeTransitive)) {
             if (imported.getImportType() == ImportType.VARIABLES || imported.getImportType() == ImportType.RESOURCE) {
                 results.addAll(imported.getOwnDefinedVariables());
             }
@@ -79,6 +88,7 @@ public class RobotFileImpl extends PsiFileBase implements RobotFile, KeywordFile
         return results;
     }
 
+
     @NotNull
     @Override
     public ImportType getImportType() {
@@ -88,11 +98,40 @@ public class RobotFileImpl extends PsiFileBase implements RobotFile, KeywordFile
     @NotNull
     @Override
     public Collection<DefinedKeyword> getDefinedKeywords() {
+        if (cachedDefinedKeywords != null && !cachedDefinedKeywords.isEmpty()){
+            return cachedDefinedKeywords.values();
+        }
         Collection<DefinedKeyword> results = new LinkedHashSet<DefinedKeyword>();
         for (Heading heading : getHeadings()) {
             results.addAll(heading.getDefinedKeywords());
         }
+        updateCachedDefinedKeywords(results);
         return results;
+    }
+
+    private void updateCachedDefinedKeywords(Collection<DefinedKeyword> keywords){
+        CompletableFuture.runAsync(() -> ReadAction.run(() -> {
+            for (DefinedKeyword keyword : keywords) {
+                cachedDefinedKeywords.put(keyword.getKeywordName(), keyword);
+            }
+        }));
+    }
+
+    @Override
+    public Optional<DefinedKeyword> getDefinedKeyword(@NotNull String keywordName) {
+        if (cachedUnDefinedKeywords.containsKey(keywordName)) return Optional.empty();
+        DefinedKeyword definedKeyword = cachedDefinedKeywords.get(keywordName);
+        if (definedKeyword != null) return Optional.of(definedKeyword);
+
+        for (Heading heading : getHeadings()) {
+            Optional<DefinedKeyword> keyword = heading.getDefinedKeyword(keywordName);
+            if(keyword.isPresent()){
+                cachedDefinedKeywords.put(keywordName, keyword.get());
+                return keyword;
+            }
+        }
+        cachedUnDefinedKeywords.put(keywordName, null);
+        return Optional.empty();
     }
 
     @NotNull
@@ -107,15 +146,22 @@ public class RobotFileImpl extends PsiFileBase implements RobotFile, KeywordFile
 
     @NotNull
     @Override
-    public Collection<KeywordFile> getImportedFiles(boolean includeTransitive) {
+    public Collection<KeywordFile> getImportedFiles(boolean includeTransitive, boolean isIncludeBuiltin) {
         Collection<KeywordFile> results = new LinkedHashSet<KeywordFile>();
-        addBuiltInImports(results);
+        if (isIncludeBuiltin)
+            addBuiltInImports(results);
         for (Heading heading : getHeadings()) {
             for (KeywordFile file : heading.getImportedFiles()) {
                 addKeywordFiles(results, file, includeTransitive);
             }
         }
         return results;
+    }
+
+    @NotNull
+    @Override
+    public Collection<KeywordFile> getImportedFiles(boolean includeTransitive) {
+        return getImportedFiles(includeTransitive, true);
     }
 
     private void addKeywordFiles(Collection<KeywordFile> files, KeywordFile current, boolean includeTransitive) {

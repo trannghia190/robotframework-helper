@@ -1,10 +1,17 @@
 package com.github.nghiatm.robotframeworkplugin.ide.config;
 
+import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory;
 import com.intellij.openapi.options.Configurable;
 import com.intellij.openapi.options.ConfigurationException;
 import com.intellij.openapi.options.SearchableConfigurable;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.project.ProjectManager;
+import com.intellij.openapi.ui.TextComponentAccessor;
+import com.intellij.openapi.ui.TextFieldWithBrowseButton;
+import com.intellij.openapi.util.NlsSafe;
+import com.intellij.ui.ToolbarDecorator;
+import com.intellij.ui.table.JBTable;
+import com.intellij.uiDesigner.core.GridConstraints;
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -12,6 +19,7 @@ import org.jetbrains.annotations.Nullable;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableModel;
+import java.awt.*;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -30,19 +38,21 @@ public class RobotConfiguration implements SearchableConfigurable, Configurable.
     private JCheckBox allowGlobalVariables;
     private JCheckBox capitalizeKeywords;
     private JCheckBox inlineVariableSearch;
-    private JTable execVariablesTable;
+    private JBTable execVariablesTable;
     private JTabbedPane tabbedPane1;
-    private JButton addVariableBtn;
     private JCheckBox searchChildKeywords;
     private JCheckBox expandSuperSpaces;
-    private JTable replacementVariables;
-    private JButton addReplacementVarBtn;
-    private JTable paramTemplatesTbl;
-    private JButton addTemplateBtn;
-    private JTextField txtOutputDir;
+    private JBTable replacementVariables;
+    private JBTable paramTemplatesTbl;
+    private TextFieldWithBrowseButton txtOutputDir;
     private JCheckBox enablePabotRunCheckBox;
     private JSpinner numberOfProcessesSpinner;
     private JCheckBox fullCapitalizeKeywords;
+    private TextFieldWithBrowseButton txtPythonPath;
+    private TextFieldWithBrowseButton resolveKWPaths;
+    private JPanel paramTemplatePanel;
+    private JPanel exeVarPanel;
+    private JPanel libVarPanel;
 
     public RobotConfiguration() {
         this.provider = getOptionProvider();
@@ -87,15 +97,75 @@ public class RobotConfiguration implements SearchableConfigurable, Configurable.
     public JComponent createComponent() {
         this.capitalizeKeywords.addActionListener(e -> fullCapitalizeKeywords.setEnabled(capitalizeKeywords.isSelected()));
 
-        this.execVariablesTable.setEnabled(true);
-        this.addVariableBtn.addActionListener(e -> ((DefaultTableModel) execVariablesTable.getModel()).addRow(new String[]{"",""}));
+        this.execVariablesTable = createTableWithToolbar(this.exeVarPanel);
+        this.replacementVariables = createTableWithToolbar(this.libVarPanel);
+        this.paramTemplatesTbl = createTableWithToolbar(this.paramTemplatePanel);
 
-        this.replacementVariables.setEnabled(true);
-        this.addReplacementVarBtn.addActionListener(e -> ((DefaultTableModel)replacementVariables.getModel()).addRow(new String[]{"",""}));
+        this.txtPythonPath.addBrowseFolderListener(null, null, null
+                , FileChooserDescriptorFactory.createSingleFolderDescriptor()
+                , new TextComponentAccessor<JTextField>() {
+                    @Override
+                    public @NlsSafe String getText(JTextField component) {
+                        return component.getText();
+                    }
 
-        this.paramTemplatesTbl.setEnabled(true);
-        this.addTemplateBtn.addActionListener(e -> ((DefaultTableModel)paramTemplatesTbl.getModel()).addRow(new String[]{"",""}));
+                    @Override
+                    public void setText(JTextField component, @NlsSafe @NotNull String text) {
+                        if(component.getText().isEmpty()){
+                            component.setText(text.trim());
+                        }else {
+                            component.setText(component.getText().trim().concat(";").concat(text.trim()));
+                        }
+                    }
+                });
+        this.txtOutputDir.addBrowseFolderListener(null, null, null
+                , FileChooserDescriptorFactory.createSingleFolderDescriptor()
+                , new TextComponentAccessor<JTextField>() {
+                    @Override
+                    public @NlsSafe String getText(JTextField component) {
+                        return component.getText();
+                    }
+
+                    @Override
+                    public void setText(JTextField component, @NlsSafe @NotNull String text) {
+                        component.setText(text.trim());
+                    }
+                });
+        this.resolveKWPaths.addBrowseFolderListener(null, null, null
+                , FileChooserDescriptorFactory.createSingleFolderDescriptor()
+                , new TextComponentAccessor<JTextField>() {
+                    @Override
+                    public @NlsSafe String getText(JTextField component) {
+                        return component.getText();
+                    }
+
+                    @Override
+                    public void setText(JTextField component, @NlsSafe @NotNull String text) {
+                        if(component.getText().isEmpty()){
+                            component.setText(text.trim());
+                        }else {
+                            component.setText(component.getText().trim().concat(";").concat(text.trim()));
+                        }
+                    }
+                });
         return this.panel;
+    }
+    private JBTable createTableWithToolbar(JPanel parentPanel){
+        JBTable jbTable = new JBTable();
+        jbTable.setEnabled(true);
+        ToolbarDecorator toolbarDecorator = ToolbarDecorator.createDecorator(jbTable);
+        toolbarDecorator.setAddAction(anActionButton -> ((DefaultTableModel)jbTable.getModel()).addRow(new String[]{"",""}));
+        toolbarDecorator.setRemoveAction(anActionButton -> {
+            DefaultTableModel model = (DefaultTableModel) jbTable.getModel();
+            int selectedRow = jbTable.getSelectedRow();
+            model.removeRow(selectedRow);
+        });
+        GridConstraints gridConstraints = new GridConstraints();
+        gridConstraints.setFill(GridConstraints.FILL_HORIZONTAL);
+        gridConstraints.setAnchor(GridConstraints.ANCHOR_NORTH);
+        gridConstraints.myMinimumSize.setSize(new Dimension(200, 200));
+        parentPanel.add(toolbarDecorator.createPanel(), gridConstraints);
+        return jbTable;
     }
 
     @Override
@@ -114,7 +184,9 @@ public class RobotConfiguration implements SearchableConfigurable, Configurable.
                     provider.expandSuperSpaces() != this.expandSuperSpaces.isSelected() ||
                     !Objects.equals(provider.getOutputDir(), this.txtOutputDir.getText()) ||
                     provider.getIsEnablePabot() != this.enablePabotRunCheckBox.isSelected() ||
-                    provider.getNumberOfPabotProcess() != this.numberOfProcessesSpinner.getValue()
+                    provider.getNumberOfPabotProcess() != this.numberOfProcessesSpinner.getValue() ||
+                    !Objects.equals(provider.getPythonPath(), this.txtPythonPath.getText()) ||
+                    !Objects.equals(provider.getAdditionalResolveImport(), this.resolveKWPaths.getText())
                     ;
         } else {
             return false;
@@ -151,6 +223,8 @@ public class RobotConfiguration implements SearchableConfigurable, Configurable.
             provider.setInlineVariableSearch(this.inlineVariableSearch.isSelected());
             provider.setSearchChildKeywords(this.searchChildKeywords.isSelected());
             provider.setOutputDir(this.txtOutputDir.getText().trim());
+            provider.setPythonPath(this.txtPythonPath.getText().trim());
+            provider.setAdditionalResolveImport(this.resolveKWPaths.getText().trim());
             provider.setExpandSuperSpaces(this.expandSuperSpaces.isSelected());
 
             provider.setIsEnablePabot(this.enablePabotRunCheckBox.isSelected());
@@ -189,6 +263,8 @@ public class RobotConfiguration implements SearchableConfigurable, Configurable.
             this.searchChildKeywords.setSelected(provider.searchChildKeywords());
             this.expandSuperSpaces.setSelected(provider.expandSuperSpaces());
             this.txtOutputDir.setText(provider.getOutputDir());
+            this.txtPythonPath.setText(provider.getPythonPath());
+            this.resolveKWPaths.setText(provider.getAdditionalResolveImport());
 
             this.execVariablesTable.setModel(createKVModelFromMap(provider.getExecVariables()));
             this.replacementVariables.setModel(createKVModelFromMap(provider.getReplacementVariables()));

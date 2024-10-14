@@ -24,7 +24,7 @@ public class PerformanceCollector {
 
     public void complete() {
         try {
-            if (RobotOptionsProvider.getInstance(this.entity.getProject()).isDebug()) {
+            if (RobotOptionsProvider.getInstance().isDebug()) {
                 long duration = System.currentTimeMillis() - this.start;
                 if (duration > MINIMUM) {
                     String message = String.format("[%s][%s][%s] %d%s",

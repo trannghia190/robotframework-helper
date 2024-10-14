@@ -39,7 +39,6 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 import static com.github.nghiatm.robotframeworkplugin.ide.action.PabotRunActionGroup.getDisplayName;
-import static com.github.nghiatm.robotframeworkplugin.ide.execution.RobotRunnerConfigurationProducer.getKeywordNameFromAnyElement;
 import static com.github.nghiatm.robotframeworkplugin.ide.execution.RobotRunnerConfigurationProducer.getTestCaseName;
 import static com.github.nghiatm.robotframeworkplugin.psi.util.RobotUtil.isTestCaseChildren;
 
@@ -167,22 +166,22 @@ public class RunTestCaseAction extends AnAction {
             LogUtil.debug("Create new config", "RunTestCaseAction", "executeRunConfig", project);
             configurationSettings = runManager.createConfiguration(name, PythonConfigurationType.getInstance().getConfigurationFactories()[0]);
             runConfig = (PythonRunConfiguration) configurationSettings.getConfiguration();
-            runConfig.setUseModuleSdk(false);
-            runConfig.setModuleMode(true);
-            runConfig.setScriptName(scriptName);
-            runConfig.setWorkingDirectory(project.getBasePath());
-            runConfig.setScriptParameters(scriptParams);
-            Sdk sdk = ProjectRootManager.getInstance(project).getProjectSdk();
-            if (sdk != null) {
-                runConfig.setSdkHome(sdk.getHomePath());
-            }
-            runConfig.setName(name);
-            runManager.addConfiguration(configurationSettings);
-            runManager.setSelectedConfiguration(configurationSettings);
         }else{
             LogUtil.debug("Get exist runconfig", "RunTestCaseAction", "executeRunConfig", project);
             runConfig = (PythonRunConfiguration) configurationSettings.getConfiguration();
         }
+        runConfig.setUseModuleSdk(false);
+        runConfig.setModuleMode(true);
+        runConfig.setScriptName(scriptName);
+        runConfig.setWorkingDirectory(project.getBasePath());
+        runConfig.setScriptParameters(scriptParams);
+        Sdk sdk = ProjectRootManager.getInstance(project).getProjectSdk();
+        if (sdk != null) {
+            runConfig.setSdkHome(sdk.getHomePath());
+        }
+        runConfig.setName(name);
+        runManager.addConfiguration(configurationSettings);
+        runManager.setSelectedConfiguration(configurationSettings);
         try {
             // Get the runner and execute the configuration
             Executor executor = ExecutorRegistry.getInstance().getExecutorById(DefaultRunExecutor.EXECUTOR_ID);
@@ -265,7 +264,7 @@ public class RunTestCaseAction extends AnAction {
                     && ((KeywordDefinitionImpl) psiElement).getKeywordRef() != null
                     && isTestCaseChildren(((KeywordDefinitionImpl) psiElement).getKeywordRef())
             ) {
-                String testName = getKeywordNameFromAnyElement(((KeywordDefinitionImpl) psiElement).getKeywordRef());
+                String testName = getTestCaseName(((KeywordDefinitionImpl) psiElement).getKeywordRef());
                 LogUtil.debug("test name: " + testName, null, null, project);
                 result += " -t \"" + testName + "\" " + sourcePath;
             } else {
@@ -284,6 +283,14 @@ public class RunTestCaseAction extends AnAction {
         String outputDir = RobotOptionsProvider.getInstance(project).getOutputDir();
         if (StringUtils.isNotBlank(outputDir)) {
             result += " --outputdir " + outputDir;
+        }
+
+        //add pythonPath
+        String[] pythonPaths = RobotOptionsProvider.getInstance(project).getPythonPath().split(";");
+        for(String pythonPath: pythonPaths){
+            if (StringUtils.isNotBlank(pythonPath)) {
+                result += " --pythonpath " + pythonPath;
+            }
         }
 
         //add parameters

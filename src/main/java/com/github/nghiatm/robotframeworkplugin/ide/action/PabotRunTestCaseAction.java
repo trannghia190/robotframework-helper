@@ -19,7 +19,6 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 import static com.github.nghiatm.robotframeworkplugin.ide.action.PabotRunActionGroup.getDisplayName;
-import static com.github.nghiatm.robotframeworkplugin.ide.execution.RobotRunnerConfigurationProducer.getKeywordNameFromAnyElement;
 import static com.github.nghiatm.robotframeworkplugin.ide.execution.RobotRunnerConfigurationProducer.getTestCaseName;
 import static com.github.nghiatm.robotframeworkplugin.psi.util.RobotUtil.isTestCaseChildren;
 
@@ -183,7 +182,7 @@ public class PabotRunTestCaseAction extends RunTestCaseAction {
                     && ((KeywordDefinitionImpl) psiElement).getKeywordRef() != null
                     && isTestCaseChildren(((KeywordDefinitionImpl) psiElement).getKeywordRef())
             ) {
-                String testName = getKeywordNameFromAnyElement(((KeywordDefinitionImpl) psiElement).getKeywordRef());
+                String testName = getTestCaseName(((KeywordDefinitionImpl) psiElement).getKeywordRef());
                 LogUtil.debug("test name: " + testName, null, null, project);
                 result += " -t \"" + testName + "\" " + sourcePath;
             } else {
@@ -210,6 +209,14 @@ public class PabotRunTestCaseAction extends RunTestCaseAction {
         String outputDir = RobotOptionsProvider.getInstance(project).getOutputDir();
         if (StringUtils.isNotBlank(outputDir)) {
             result += " --outputdir " + outputDir;
+        }
+
+        //add pythonPath
+        String[] pythonPaths = RobotOptionsProvider.getInstance(project).getPythonPath().split(";");
+        for(String pythonPath: pythonPaths){
+            if (StringUtils.isNotBlank(pythonPath)) {
+                result += " --pythonpath " + pythonPath;
+            }
         }
 
         //add parameters

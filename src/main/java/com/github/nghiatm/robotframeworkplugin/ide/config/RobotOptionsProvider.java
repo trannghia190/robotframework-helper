@@ -38,6 +38,8 @@ public class RobotOptionsProvider implements PersistentStateComponent<RobotOptio
         public Map<String, String> execParamsTemplate = new LinkedHashMap<>();
         public boolean isEnablePabot = false;
         public Integer numberOfPabotProcessess = null;
+        public String pythonPath = "";
+        public String additionalResolveImport = "";
 
         public State(){
             execParamsTemplate.put("default", "-v browser:chrome");
@@ -87,6 +89,24 @@ public class RobotOptionsProvider implements PersistentStateComponent<RobotOptio
         this.state.outputDir = state.outputDir;
         this.state.isEnablePabot = state.isEnablePabot;
         this.state.numberOfPabotProcessess = state.numberOfPabotProcessess;
+        this.state.pythonPath = state.pythonPath;
+        this.state.additionalResolveImport = state.additionalResolveImport;
+    }
+
+    public void setAdditionalResolveImport(String additionalResolveImport){
+        this.state.additionalResolveImport = additionalResolveImport;
+    }
+
+    public String getAdditionalResolveImport(){
+        return this.state.additionalResolveImport;
+    }
+
+    public void setPythonPath(String pythonPath){
+        this.state.pythonPath = pythonPath;
+    }
+
+    public String getPythonPath(){
+        return this.state.pythonPath;
     }
 
     public void setNumberOfPabotProcess(Integer number){
