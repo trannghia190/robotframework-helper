@@ -87,7 +87,18 @@ public class RobotFileManager {
         if(result == null && !file[0].startsWith("/") && !file[0].contains(":/")){
             String[] pythonPaths = RobotOptionsProvider.getInstance().getPythonPath().split(";");
             for(String pythonPath : pythonPaths){
-                String pythonSourcePath = pythonPath.concat(file[0].replace(".", "")).concat("/");
+                String pythonSourcePath = pythonPath;
+
+                if(!file[0].trim().isEmpty()){
+                    String addPath = file[0].replace(".", "");
+                    if(!pythonPath.endsWith("/") && !addPath.startsWith("/")){
+                        pythonSourcePath = pythonSourcePath.concat("/");
+                    }
+                    pythonSourcePath = pythonSourcePath.concat(addPath);
+                }
+                if(!pythonPath.endsWith("/")){
+                    pythonSourcePath = pythonSourcePath.concat("/");
+                }
                 result = findGlobalFile(resource, pythonSourcePath, file[1], project, originalElement);
                 if (result != null) break;
             }
