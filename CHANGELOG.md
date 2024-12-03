@@ -1,3 +1,10 @@
+## [1.2.8.1]
+### Fixed
+- Fix issue https://github.com/trannghia190/robotframework-helper/issues/15 (Partial support VAR)
+- Fix issue https://github.com/trannghia190/robotframework-helper/issues/16
+- Fix issue https://github.com/trannghia190/robotframework-helper/issues/17 
+- Fix issue when updating reference python file
+
 ## [1.2.8]
 ### Added
 - Add --pythonpath config (https://github.com/trannghia190/robotframework-helper/issues/13)

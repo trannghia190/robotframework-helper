@@ -64,6 +64,8 @@ public class ResolverUtils {
             keywordText = "Exit For Loop";
         } else if (keywordText.equals("RETURN")) {
             keywordText = "Return From Keyword";
+        } else if (keywordText.equals("VAR")) { //still not exactly correct
+            keywordText = "Set Variable";
         }
         if(keywordText.contains("=")){
             //validate for not keyword name

@@ -96,7 +96,7 @@ public class RobotFileManager {
                     }
                     pythonSourcePath = pythonSourcePath.concat(addPath);
                 }
-                if(!pythonPath.endsWith("/")){
+                if(!pythonSourcePath.endsWith("/")){
                     pythonSourcePath = pythonSourcePath.concat("/");
                 }
                 result = findGlobalFile(resource, pythonSourcePath, file[1], project, originalElement);

@@ -6,6 +6,7 @@ import com.github.nghiatm.robotframeworkplugin.psi.util.PerformanceCollector;
 import com.github.nghiatm.robotframeworkplugin.psi.util.PerformanceEntity;
 import com.intellij.openapi.project.Project;
 import com.intellij.psi.PsiElement;
+import com.intellij.psi.PsiManager;
 import com.intellij.psi.PsiReferenceBase;
 import com.intellij.util.IncorrectOperationException;
 import org.jetbrains.annotations.NotNull;
@@ -39,7 +40,7 @@ public class RobotKeywordReference extends PsiReferenceBase<KeywordInvokable> {
                 return cachedResult;
             }
 
-            PsiElement result = ResolverUtils.resolveKeywordFromFile(keyword, element.getContainingFile());
+            PsiElement result = ResolverUtils.resolveKeywordFromFile(keyword,  PsiManager.getInstance(element.getProject()).findFile(element.getContainingFile().getVirtualFile()) );
             if (result instanceof KeywordDefinitionImpl) {
                 ((KeywordDefinitionImpl) result).setKeywordRef(element);
             }

@@ -121,7 +121,7 @@ public class RobotFileImpl extends PsiFileBase implements RobotFile, KeywordFile
     public Optional<DefinedKeyword> getDefinedKeyword(@NotNull String keywordName) {
         if (cachedUnDefinedKeywords.containsKey(keywordName)) return Optional.empty();
         DefinedKeyword definedKeyword = cachedDefinedKeywords.get(keywordName);
-        if (definedKeyword != null) return Optional.of(definedKeyword);
+        if (definedKeyword != null && definedKeyword.isValid()) return Optional.of(definedKeyword);
 
         for (Heading heading : getHeadings()) {
             Optional<DefinedKeyword> keyword = heading.getDefinedKeyword(keywordName);

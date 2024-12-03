@@ -3,13 +3,15 @@ package com.github.nghiatm.robotframeworkplugin.psi;
 import com.github.nghiatm.robotframeworkplugin.psi.element.DefinedVariable;
 import com.intellij.openapi.project.Project;
 import com.intellij.psi.PsiElement;
+import com.intellij.psi.SmartPointerManager;
+import com.intellij.psi.SmartPsiElementPointer;
 import com.intellij.util.containers.MultiMap;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Collection;
-import java.util.HashMap;
 import java.util.Map;
+import java.util.WeakHashMap;
 
 /**
  * @author
@@ -19,7 +21,8 @@ import java.util.Map;
 public class RobotProjectData {
     private Collection<DefinedVariable> GLOBAL_DEFAULT_VARIABLES = null;
     private Collection<DefinedVariable> BUILT_IN_VARIABLES = null;
-    private final Map<String, PsiElement> FILE_CACHE = new HashMap<>();
+    private final Map<String, PsiElement> FILE_CACHE = new WeakHashMap<>();
+    private final Map<PsiElement, SmartPsiElementPointer> pointerMap = new WeakHashMap<>();
     private final MultiMap<PsiElement, String> FILE_NAMES = MultiMap.createSet();
 
     public static RobotProjectData getInstance(Project project) {
@@ -50,11 +53,20 @@ public class RobotProjectData {
 //            evict(element);
 //            return null;
 //        }
-        return FILE_CACHE.get(value);
+        PsiElement result = FILE_CACHE.get(value);
+        if(result != null && !result.isValid()){
+            SmartPsiElementPointer pointer = pointerMap.get(result);
+            pointerMap.remove(result);
+            FILE_CACHE.put(value, pointer.getElement());
+            pointerMap.put(pointer.getElement(), pointer);
+        }
+        return result;
     }
 
     public synchronized void addToCache(@NotNull PsiElement element, @NotNull String value) {
         //if (element != null && !element.getProject().isDisposed()) {
+        SmartPsiElementPointer<PsiElement> pointer = SmartPointerManager.getInstance(element.getProject()).createSmartPsiElementPointer(element);
+        pointerMap.put(element, pointer);
         FILE_CACHE.put(value, element);
         //FILE_NAMES.putValue(element, value);
         //}

@@ -11,6 +11,7 @@ import com.intellij.lang.ASTNode;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
+import com.intellij.psi.PsiManager;
 import com.intellij.psi.PsiReference;
 import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.util.containers.MultiMap;
@@ -153,7 +154,7 @@ public class HeadingImpl extends RobotPsiElementBase implements Heading {
     @Override
     public Collection<DefinedKeyword> getDefinedKeywords() {
         Collection<DefinedKeyword> results = this.definedKeywords;
-        if (results == null) {
+        if (results == null || results.stream().anyMatch(k -> !k.isValid())) {
             PerformanceCollector debug = new PerformanceCollector(this, "defined keywords");
             results = collectDefinedKeywords();
             this.definedKeywords = results;
@@ -384,8 +385,8 @@ public class HeadingImpl extends RobotPsiElementBase implements Heading {
                         files.add(new RobotPythonClass(getNamespace(imp, originalNamespace), originalNamespace, resolution,
                                 ImportType.getType(imp.getPresentableText())));
                     }
-                    PyFile file = PythonResolver.castFile(resolved);
-                    if (file != null) {
+                    PyFile file = PythonResolver.castFile(PsiManager.getInstance(getProject()).findFile(resolved.getContainingFile().getVirtualFile()));
+                    if (file != null && file.isValid()) {
                         String originalNamespace = getOriginalNamespace(argument, file);
                         files.add(new RobotPythonFile(getNamespace(imp, originalNamespace), originalNamespace, file,
                                 ImportType.getType(imp.getPresentableText())));

@@ -605,7 +605,7 @@ public class RobotLexer extends LexerBase {
     }
 
     private boolean isVariableDefineByKeyword(){
-        String patternString = "^(Set( .*)? variable){1}.*";
+        String patternString = "^((Set( .*)? variable){1}|(VAR){1}).*";
 
         try{
             if(this.position > 12 ){

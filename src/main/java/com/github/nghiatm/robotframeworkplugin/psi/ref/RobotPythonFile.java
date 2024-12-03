@@ -13,6 +13,8 @@ import com.github.nghiatm.robotframeworkplugin.psi.util.ReservedVariable;
 import com.github.nghiatm.robotframeworkplugin.psi.util.ReservedVariableScope;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.psi.SmartPointerManager;
+import com.intellij.psi.SmartPsiElementPointer;
 import com.jetbrains.python.psi.PyClass;
 import com.jetbrains.python.psi.PyFile;
 import com.jetbrains.python.psi.PyFunction;
@@ -41,13 +43,21 @@ public class RobotPythonFile extends RobotPythonWrapper implements KeywordFile, 
     private final ImportType importType;
     private final String originalLibrary;
 
+    SmartPointerManager pointerManager;
+    SmartPsiElementPointer<PyFile> pyFilePointer;
+
 
     public RobotPythonFile(@NotNull String library, @NotNull String originalLibrary, @NotNull PyFile pythonFile, @NotNull ImportType importType) {
         this.library = library;
         this.pythonFile = pythonFile;
         this.importType = importType;
         this.originalLibrary = originalLibrary;
+        this.pointerManager = SmartPointerManager.getInstance(getProject());
+        this.pyFilePointer = pointerManager.createSmartPsiElementPointer(pythonFile);
+    }
 
+    public PyFile getPyFile() {
+        return (pyFilePointer!=null)?pyFilePointer.getElement():pythonFile;
     }
 
     @NotNull
@@ -57,7 +67,7 @@ public class RobotPythonFile extends RobotPythonWrapper implements KeywordFile, 
         Collection<DefinedKeyword> results = new HashSet<DefinedKeyword>();
         // find class with same name as library first
         boolean found = false;
-        List<RatedResolveResult> ratedResolveResultList = this.pythonFile.multiResolveName(this.originalLibrary);
+        List<RatedResolveResult> ratedResolveResultList = this.getPyFile().multiResolveName(this.originalLibrary);
         for (RatedResolveResult ratedResolveResult: ratedResolveResultList) {
             if (ratedResolveResult.getElement() instanceof PyClass) {
                 found = true;
@@ -68,13 +78,13 @@ public class RobotPythonFile extends RobotPythonWrapper implements KeywordFile, 
             return results;
         }
 
-        for (PyFunction function : this.pythonFile.getTopLevelFunctions()) {
+        for (PyFunction function : this.getPyFile().getTopLevelFunctions()) {
             String keyword = PythonParser.keywordName(function);
             if (keyword != null) {
                 results.add(new KeywordDto(function, this.library, keyword, PythonParser.keywordHasArguments(function)));
             }
         }
-        for (PyTargetExpression expression : this.pythonFile.getTopLevelAttributes()) {
+        for (PyTargetExpression expression : this.getPyFile().getTopLevelAttributes()) {
             String keyword = PythonParser.keywordName(expression);
             if (keyword != null) {
                 results.add(new KeywordDto(expression, this.library, keyword, false));
@@ -93,14 +103,17 @@ public class RobotPythonFile extends RobotPythonWrapper implements KeywordFile, 
 
     @Override
     public Optional<DefinedKeyword> getDefinedKeyword(String name) {
-        PyFunction pyFunction = pythonFile.findTopLevelFunction(mapRobotKeywordToPythonFunction(name));
+        PyFunction pyFunction = getPyFile().findTopLevelFunction(mapRobotKeywordToPythonFunction(name));
         if (pyFunction != null){
             return Optional.of(new KeywordDto(pyFunction, this.library, name, PythonParser.keywordHasArguments(pyFunction)));
-        }else{
-            PyTargetExpression targetExpression = pythonFile.findTopLevelAttribute(mapRobotKeywordToPythonFunction(name));
-            return targetExpression == null ? Optional.empty() : Optional.of(new KeywordDto(targetExpression, this.library, name, false));
         }
-//        return Optional.empty();
+
+        PyTargetExpression targetExpression = getPyFile().findTopLevelAttribute(mapRobotKeywordToPythonFunction(name));
+        if(targetExpression != null){
+            return Optional.of(new KeywordDto(targetExpression, this.library, name, false));
+        }
+
+        return getDefinedKeywords().stream().filter(keyword -> keyword.matches(name)).findFirst();
     }
 
     @NotNull
@@ -108,7 +121,7 @@ public class RobotPythonFile extends RobotPythonWrapper implements KeywordFile, 
     public Collection<DefinedVariable> getDefinedVariables() {
         PerformanceCollector debug = new PerformanceCollector(this, "get defined variables");
         final Collection<DefinedVariable> results = new HashSet<DefinedVariable>();
-        for (PyTargetExpression expression : this.pythonFile.getTopLevelAttributes()) {
+        for (PyTargetExpression expression : this.getPyFile().getTopLevelAttributes()) {
             String keyword = expression.getName();
             if (keyword != null) {
                 // not formatted ${X}, assume scalar
@@ -116,7 +129,7 @@ public class RobotPythonFile extends RobotPythonWrapper implements KeywordFile, 
                         ReservedVariableScope.TestCase));
             }
         }
-        for (PyClass subClass : this.pythonFile.getTopLevelClasses()) {
+        for (PyClass subClass : this.getPyFile().getTopLevelClasses()) {
             addDefinedVariables(subClass, results);
         }
         debug.complete();
@@ -143,7 +156,7 @@ public class RobotPythonFile extends RobotPythonWrapper implements KeywordFile, 
 
     @Override
     public @NotNull VirtualFile getVirtualFile() {
-        return this.pythonFile.getVirtualFile();
+        return this.getPyFile().getVirtualFile();
     }
 
     @Override
@@ -152,13 +165,13 @@ public class RobotPythonFile extends RobotPythonWrapper implements KeywordFile, 
         if (o == null || getClass() != o.getClass()) return false;
 
         RobotPythonFile that = (RobotPythonFile) o;
-        return this.library.equals(that.library) && this.pythonFile.equals(that.pythonFile);
+        return this.library.equals(that.library) && this.getPyFile().equals(that.getPyFile());
     }
 
     @Override
     public int hashCode() {
         int result = this.library.hashCode();
-        result = 31 * result + this.pythonFile.hashCode();
+        result = 31 * result + this.getPyFile().hashCode();
         return result;
     }
 
@@ -187,12 +200,12 @@ public class RobotPythonFile extends RobotPythonWrapper implements KeywordFile, 
     @NotNull
     @Override
     public String getDebugText() {
-        return this.pythonFile.getContainingFile().getVirtualFile().getName();
+        return this.getPyFile().getContainingFile().getVirtualFile().getName();
     }
 
     @NotNull
     @Override
     public Project getProject() {
-        return this.pythonFile.getProject();
+        return this.getPyFile().getProject();
     }
 }
