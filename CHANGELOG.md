@@ -1,3 +1,8 @@
+## [1.2.8.2]
+### Fixed
+- NPE mention in https://github.com/trannghia190/robotframework-helper/issues/16
+- Fix resolve python lib and yaml path
+
 ## [1.2.8.1]
 ### Fixed
 - Fix issue https://github.com/trannghia190/robotframework-helper/issues/15 (Partial support VAR)

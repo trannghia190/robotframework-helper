@@ -21,7 +21,8 @@
         <codeInsight.inlayProvider language="Robot" implementationClass="com.github.nghiatm.robotframeworkplugin.ide.hints.VariableHintsProvider"/>
 
         <projectConfigurable groupId="language"
-                             instance="com.github.nghiatm.robotframeworkplugin.ide.config.RobotConfiguration"/>
+                             displayName="Robot Options"
+                             instance="com.github.nghiatm.robotframeworkplugin.ide.config.RobotConfiguration" />
         <applicationService
                 serviceImplementation="com.github.nghiatm.robotframeworkplugin.ide.config.RobotOptionsProvider"/>
         <projectService serviceImplementation="com.github.nghiatm.robotframeworkplugin.psi.RobotProjectData" />

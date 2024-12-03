@@ -84,7 +84,20 @@ public class RobotFileManager {
         debug(resource, "Attempting global search (keywords)", project);
         result = findGlobalFile(resource, path, file[1], project, originalElement);
 
-        if(result == null && !file[0].startsWith("/") && !file[0].contains(":/")){
+        if(result == null){
+            result = findWithPythonPath(resource, project, originalElement, result, file);
+        }
+
+        if(result!= null){
+            LogUtil.debug("Found: "+ result, "RobotFileManager", "findRobot", project);
+            addToCache(result, result.getContainingFile().getOriginalFile().getVirtualFile().getCanonicalPath());
+        }
+        return result;
+    }
+
+    @Nullable
+    private static PsiElement findWithPythonPath(@NotNull String resource, @NotNull Project project, @NotNull PsiElement originalElement, PsiElement result, String[] file) {
+        if(!file[0].startsWith("/") && !file[0].contains(":/")){
             String[] pythonPaths = RobotOptionsProvider.getInstance().getPythonPath().split(";");
             for(String pythonPath : pythonPaths){
                 String pythonSourcePath = pythonPath;
@@ -103,11 +116,6 @@ public class RobotFileManager {
                 if (result != null) break;
             }
 
-        }
-
-        if(result!= null){
-            LogUtil.debug("Found: "+ result, "RobotFileManager", "findRobot", project);
-            addToCache(result, result.getContainingFile().getOriginalFile().getVirtualFile().getCanonicalPath());
         }
         return result;
     }
@@ -138,13 +146,18 @@ public class RobotFileManager {
         // search project scope
         debug(library, "Attempting project search (python)", project);
         result = findProjectFile(library, file[0], file[1], project, originalElement);
-        if (result != null) {
-            addToCache(result, library);
-            return result;
+
+        if (result == null){
+            // search global scope... this can get messy
+            debug(library, "Attempting global search (python)", project);
+            result = findGlobalFile(library, file[0], file[1], project, originalElement);
         }
-        // search global scope... this can get messy
-        debug(library, "Attempting global search (python)", project);
-        result = findGlobalFile(library, file[0], file[1], project, originalElement);
+
+        if (result == null){
+            //find with pythonpath
+            result = findWithPythonPath(library, project, originalElement, result, file);
+        }
+
         if (result != null) {
             addToCache(result, library);
             return result;
@@ -197,17 +210,23 @@ public class RobotFileManager {
         // search project scope
         debug(library, "Attempting project search (python)", project);
         result = findProjectFile(library, file[0], file[1], project, originalElement);
+
+        if (result == null){
+            // search global scope... this can get messy
+            debug(library, "Attempting global search (python)", project);
+            result = findGlobalFile(library, file[0], file[1], project, originalElement);
+        }
+
+        if (result == null){
+            // search python path
+            result = findWithPythonPath(library, project, originalElement, result, file);
+        }
+
         if (result != null) {
             addToCache(result, library);
             return result;
         }
-        // search global scope... this can get messy
-        debug(library, "Attempting global search (python)", project);
-        result = findGlobalFile(library, file[0], file[1], project, originalElement);
-        if (result != null) {
-            addToCache(result, library);
-            return result;
-        }
+
         return null;
     }
 

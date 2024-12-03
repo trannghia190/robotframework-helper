@@ -385,12 +385,15 @@ public class HeadingImpl extends RobotPsiElementBase implements Heading {
                         files.add(new RobotPythonClass(getNamespace(imp, originalNamespace), originalNamespace, resolution,
                                 ImportType.getType(imp.getPresentableText())));
                     }
-                    PyFile file = PythonResolver.castFile(PsiManager.getInstance(getProject()).findFile(resolved.getContainingFile().getVirtualFile()));
-                    if (file != null && file.isValid()) {
-                        String originalNamespace = getOriginalNamespace(argument, file);
-                        files.add(new RobotPythonFile(getNamespace(imp, originalNamespace), originalNamespace, file,
-                                ImportType.getType(imp.getPresentableText())));
+                    if (resolved != null){
+                        PyFile file = PythonResolver.castFile(PsiManager.getInstance(getProject()).findFile(resolved.getContainingFile().getVirtualFile()));
+                        if (file != null && file.isValid()) {
+                            String originalNamespace = getOriginalNamespace(argument, file);
+                            files.add(new RobotPythonFile(getNamespace(imp, originalNamespace), originalNamespace, file,
+                                    ImportType.getType(imp.getPresentableText())));
+                        }
                     }
+
                 }
             }
         }
