@@ -9,6 +9,7 @@ import com.github.nghiatm.robotframeworkplugin.psi.util.PerformanceEntity;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiElement;
+import com.intellij.psi.SmartPsiElementPointer;
 import com.jetbrains.python.psi.PyClass;
 import org.jetbrains.annotations.NotNull;
 
@@ -29,6 +30,7 @@ public class RobotPythonClass extends RobotPythonWrapper implements KeywordFile,
     private final String originalLibrary;
 
     private final WeakHashMap<String, PsiElement> keywordCache = new WeakHashMap<>();
+    private final WeakHashMap<PsiElement, SmartPsiElementPointer> pointerCache = new WeakHashMap<>();
 
 
     public RobotPythonClass(@NotNull String library,@NotNull String originalLibrary, @NotNull PyClass pythonClass, @NotNull ImportType importType) {

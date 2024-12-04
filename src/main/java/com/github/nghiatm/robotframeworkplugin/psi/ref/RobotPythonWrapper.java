@@ -44,7 +44,6 @@ public abstract class RobotPythonWrapper {
         try{
             pythonClass.visitMethods(
                     function -> {
-                        if (!function.isValid()) return true;
                         String keyword = PythonParser.keywordName(function);
                         if (keyword != null) {
                             // Get info from @keyword
@@ -62,7 +61,6 @@ public abstract class RobotPythonWrapper {
         try {
             pythonClass.visitClassAttributes(
                     expression -> {
-                        if (!expression.isValid()) return true;
                         String keyword = PythonParser.keywordName(expression);
                         if (keyword != null) {
                             results.add(new KeywordDto(expression, namespace, keyword, false));

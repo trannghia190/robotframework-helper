@@ -112,8 +112,8 @@ public class RobotPythonFile extends RobotPythonWrapper implements KeywordFile, 
         if(targetExpression != null){
             return Optional.of(new KeywordDto(targetExpression, this.library, name, false));
         }
-
-        return getDefinedKeywords().stream().filter(keyword -> keyword.matches(name)).findFirst();
+        Optional<DefinedKeyword> result = getDefinedKeywords().stream().filter(keyword -> keyword.matches(name)).findFirst();
+        return result;
     }
 
     @NotNull

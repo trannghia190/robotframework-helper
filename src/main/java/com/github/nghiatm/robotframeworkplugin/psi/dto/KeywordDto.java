@@ -16,6 +16,8 @@ import com.intellij.psi.PsiInvalidElementAccessException;
 import com.intellij.psi.PsiManager;
 import com.intellij.psi.PsiReference;
 import com.intellij.psi.ResolveState;
+import com.intellij.psi.SmartPointerManager;
+import com.intellij.psi.SmartPsiElementPointer;
 import com.intellij.psi.scope.PsiScopeProcessor;
 import com.intellij.psi.search.GlobalSearchScope;
 import com.intellij.psi.search.SearchScope;
@@ -24,7 +26,7 @@ import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import javax.swing.Icon;
+import javax.swing.*;
 import java.util.regex.Pattern;
 
 /**
@@ -37,14 +39,18 @@ public class KeywordDto implements DefinedKeyword {
 
 
 
-    private final PsiElement reference;
+//    private final PsiElement reference;
+    private SmartPsiElementPointer psiElementPointer;
     private final String name;
     private final boolean args;
     private final Pattern namePattern;
     private final String namespace;
+    private Project project;
 
     public KeywordDto(@NotNull PsiElement reference, @NotNull String namespace, @NotNull String name, boolean args) {
-        this.reference = reference;
+//        this.reference = reference;
+        this.project = reference.getProject();
+        this.psiElementPointer = SmartPointerManager.getInstance(reference.getProject()).createSmartPsiElementPointer(reference);
         this.namespace = namespace;
         this.name = PatternUtil.functionToKeyword(name).trim();
         this.namePattern = Pattern.compile(PatternBuilder.parseNamespaceKeyword(namespace, this.name), Pattern.CASE_INSENSITIVE);
@@ -79,7 +85,7 @@ public class KeywordDto implements DefinedKeyword {
 
     @Override
     public PsiElement reference() {
-        return this.reference;
+        return this.psiElementPointer.getElement();
     }
 
     @Override
@@ -100,7 +106,7 @@ public class KeywordDto implements DefinedKeyword {
 
     @Override
     public @NotNull Project getProject() throws PsiInvalidElementAccessException {
-        return reference.getProject();
+        return project;
     }
 
     @Override

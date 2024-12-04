@@ -1,7 +1,8 @@
 ## [1.2.8.2]
 ### Fixed
-- NPE mention in https://github.com/trannghia190/robotframework-helper/issues/16
-- Fix resolve python lib and yaml path
+- NPE when finding file
+- Fix resolve python lib path and keyword with python path
+- Fix resolve other file with python path
 
 ## [1.2.8.1]
 ### Fixed

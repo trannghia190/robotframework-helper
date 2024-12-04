@@ -19,6 +19,7 @@ import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiManager;
 import com.intellij.psi.PsiReference;
+import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.Nullable;
 
 import java.nio.file.Paths;
@@ -75,11 +76,17 @@ public class ResolverUtils {
         RobotFile currentRobotFile = (RobotFile) file;
         PsiElement result = doResolveKeyword(currentRobotFile.getProject(), keywordText, Collections.singleton(currentRobotFile), true);
         if (result == null){
-            String[] additionalPaths = RobotOptionsProvider.getInstance().getAdditionalResolveImport().split(";");
             Set<RobotFile> robotFiles = new HashSet<>();
 
+            String[] additionalPaths = RobotOptionsProvider.getInstance().getAdditionalResolveImport().split(";");
             for(String path : additionalPaths){
                 robotFiles.addAll(getAllFilesInFolder(file.getProject(), path));
+            }
+            String[] pythonPaths = RobotOptionsProvider.getInstance().getPythonPath().split(";");
+            for(String pythonPath: pythonPaths){
+                if (StringUtils.isNotBlank(pythonPath)) {
+                    robotFiles.addAll(getAllFilesInFolder(file.getProject(), pythonPath));
+                }
             }
             result = doResolveKeyword(file.getProject(), keywordText, robotFiles, false);
         }
