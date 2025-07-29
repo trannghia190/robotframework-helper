@@ -104,9 +104,8 @@ public class RobotPythonClass extends RobotPythonWrapper implements KeywordFile,
 
     @Override
     public int hashCode() {
-        int file = this.pythonClass.getContainingFile().hashCode();
         int result = this.library.hashCode();
-        result = 31 * result + this.pythonClass.hashCode() + file;
+        result = 31 * result + this.pythonClass.hashCode();
         return result;
     }
 

@@ -271,7 +271,11 @@ public class RobotConfiguration implements SearchableConfigurable, Configurable.
             this.paramTemplatesTbl.setModel(createKVModelFromMap(provider.getExecParamsTemplate()));
 
             this.enablePabotRunCheckBox.setSelected(provider.getIsEnablePabot());
-            SpinnerModel spinnerModel = new SpinnerNumberModel(provider.getNumberOfPabotProcess()==null?3:provider.getNumberOfPabotProcess().intValue(), 1, 5, 1);
+            int spinnerValue = 3;
+            if(provider.getNumberOfPabotProcess()!=null && provider.getNumberOfPabotProcess() <= 5 && provider.getNumberOfPabotProcess() >= 1){
+                spinnerValue = provider.getNumberOfPabotProcess();
+            }
+            SpinnerModel spinnerModel = new SpinnerNumberModel(spinnerValue, 1, 5, 1);
             this.numberOfProcessesSpinner.setModel(spinnerModel);
         }
     }

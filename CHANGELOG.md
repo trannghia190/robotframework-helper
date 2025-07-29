@@ -1,3 +1,8 @@
+## [1.2.8.3]
+### Fixed
+- Support ${CURDIR} in import path (https://github.com/trannghia190/robotframework-helper/issues/18)
+- Fix some issues mention in https://github.com/trannghia190/robotframework-helper/issues/19
+
 ## [1.2.8.2]
 ### Fixed
 - NPE when finding file

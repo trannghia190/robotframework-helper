@@ -19,12 +19,11 @@ import com.intellij.psi.PsiFile;
 import com.intellij.util.ui.UI;
 import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.Nls;
+import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import javax.swing.JComponent;
-import javax.swing.JLabel;
-import javax.swing.JPanel;
+import javax.swing.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -85,18 +84,21 @@ public class VariableHintsProvider implements InlayHintsProvider<NoSettings> {
                 String systemEnvVariablePattern = "%\\{(.*)\\}";
                 if(element instanceof Variable){
                     if ( StringUtils.isNotEmpty(element.getText()) ){
-                        //ignore with env variables
+                        //add with ${CURDIR}
+                        if(element.getText().contains("${CURDIR}")){
+                            String displayHint = element.getContainingFile().getVirtualFile().getParent().getPath().substring(element.getProject().getBasePath().length());
+                            if (!displayHint.trim().isEmpty()){
+                                addInlineHint(element, displayHint.trim(), inlayHintsSink);
+                            }
+                            return true;
+                        }
+                        //add inline with env variables
                         Pattern variablePattern = Pattern.compile(systemEnvVariablePattern);
                         Matcher matcher = variablePattern.matcher(element.getText().trim());
                         if(matcher.find()){
                             String variableName = matcher.group(1);
                             if(StringUtils.isNotEmpty(variableName) && StringUtils.isNotEmpty(System.getenv(variableName))){
-                                PresentationFactory factory = this.getFactory();
-                                int offset = element.getTextOffset()+element.getText().length();
-                                InlayPresentation textPresent = factory.smallText(System.getenv(variableName));
-                                textPresent = factory.roundWithBackground(textPresent);
-
-                                inlayHintsSink.addInlineElement(offset, true, textPresent);
+                                addInlineHint(element, System.getenv(variableName), inlayHintsSink);
                                 return true;
                             }
                         }
@@ -104,6 +106,15 @@ public class VariableHintsProvider implements InlayHintsProvider<NoSettings> {
                 }
 
                 return true;
+            }
+
+            private void addInlineHint(@NotNull PsiElement element, @NonNls String element1, @NotNull InlayHintsSink inlayHintsSink) {
+                PresentationFactory factory = this.getFactory();
+                int offset = element.getTextOffset() + element.getText().length();
+                InlayPresentation textPresent = factory.smallText(element1);
+                textPresent = factory.roundWithBackground(textPresent);
+
+                inlayHintsSink.addInlineElement(offset, true, textPresent);
             }
         };
     }
