@@ -6,6 +6,7 @@ import com.intellij.openapi.options.ConfigurationException;
 import com.intellij.openapi.options.SearchableConfigurable;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.project.ProjectManager;
+import com.intellij.openapi.ui.ComponentWithBrowseButton;
 import com.intellij.openapi.ui.TextComponentAccessor;
 import com.intellij.openapi.ui.TextFieldWithBrowseButton;
 import com.intellij.openapi.util.NlsSafe;
@@ -101,9 +102,9 @@ public class RobotConfiguration implements SearchableConfigurable, Configurable.
         this.replacementVariables = createTableWithToolbar(this.libVarPanel);
         this.paramTemplatesTbl = createTableWithToolbar(this.paramTemplatePanel);
 
-        this.txtPythonPath.addBrowseFolderListener(null, null, null
-                , FileChooserDescriptorFactory.createSingleFolderDescriptor()
-                , new TextComponentAccessor<JTextField>() {
+        this.txtPythonPath.addActionListener(new ComponentWithBrowseButton.BrowseFolderActionListener<>
+                (null, null, this.txtPythonPath, null,
+                        FileChooserDescriptorFactory.createSingleFolderDescriptor(), new TextComponentAccessor<JTextField>() {
                     @Override
                     public @NlsSafe String getText(JTextField component) {
                         return component.getText();
@@ -117,10 +118,11 @@ public class RobotConfiguration implements SearchableConfigurable, Configurable.
                             component.setText(component.getText().trim().concat(";").concat(text.trim()));
                         }
                     }
-                });
-        this.txtOutputDir.addBrowseFolderListener(null, null, null
-                , FileChooserDescriptorFactory.createSingleFolderDescriptor()
-                , new TextComponentAccessor<JTextField>() {
+                }));
+
+        this.txtOutputDir.addActionListener(new ComponentWithBrowseButton.BrowseFolderActionListener<>
+                (null, null, this.txtOutputDir, null
+                , FileChooserDescriptorFactory.createSingleFolderDescriptor(), new TextComponentAccessor<JTextField>() {
                     @Override
                     public @NlsSafe String getText(JTextField component) {
                         return component.getText();
@@ -130,15 +132,15 @@ public class RobotConfiguration implements SearchableConfigurable, Configurable.
                     public void setText(JTextField component, @NlsSafe @NotNull String text) {
                         component.setText(text.trim());
                     }
-                });
-        this.resolveKWPaths.addBrowseFolderListener(null, null, null
-                , FileChooserDescriptorFactory.createSingleFolderDescriptor()
-                , new TextComponentAccessor<JTextField>() {
+                }
+                ));
+        this.resolveKWPaths.addActionListener(new ComponentWithBrowseButton.BrowseFolderActionListener<>
+                (null, null, this.resolveKWPaths, null
+                , FileChooserDescriptorFactory.createSingleFolderDescriptor(), new TextComponentAccessor<JTextField>() {
                     @Override
                     public @NlsSafe String getText(JTextField component) {
                         return component.getText();
                     }
-
                     @Override
                     public void setText(JTextField component, @NlsSafe @NotNull String text) {
                         if(component.getText().isEmpty()){
@@ -147,7 +149,9 @@ public class RobotConfiguration implements SearchableConfigurable, Configurable.
                             component.setText(component.getText().trim().concat(";").concat(text.trim()));
                         }
                     }
-                });
+                }
+                ));
+
         return this.panel;
     }
     private JBTable createTableWithToolbar(JPanel parentPanel){

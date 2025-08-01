@@ -50,7 +50,7 @@ public class RobotRunLineMarkerProvider extends RunLineMarkerContributor {
                             AnAction[] allActions = (AnAction[]) ArrayUtils.addAll(customActions, actions);
 
                             return new Info(AllIcons.RunConfigurations.TestState.Run, allActions,
-                                    e -> join(mapNotNull(allActions, action -> getText(action, e)), "\n"));
+                                    e -> join(mapNotNull(allActions, action -> action.getTemplatePresentation().getText()), "\n"));
                         }
                     }
                 }else if (RobotLexer.isTestCases(element.getText())){
