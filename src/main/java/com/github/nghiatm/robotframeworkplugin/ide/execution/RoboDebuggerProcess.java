@@ -64,11 +64,12 @@ public class RoboDebuggerProcess extends XDebugProcess {
                     if (!getSession().isStopped()) getSession().stop();
                 }));
 
-        // When the OS process exits (e.g. robot finishes without breakpoints), stop the session.
+        // When the OS process exits, stop the debug session.
+        // Do NOT close the server here — stop() handles that, and closing it here
+        // would race with runHandshake() causing a spurious SocketException.
         processHandler.addProcessListener(new ProcessAdapter() {
             @Override
             public void processTerminated(@NotNull ProcessEvent event) {
-                server.close();
                 ApplicationManager.getApplication().invokeLater(() -> {
                     if (!getSession().isStopped()) getSession().stop();
                 });
@@ -82,16 +83,24 @@ public class RoboDebuggerProcess extends XDebugProcess {
 
     private void runHandshake() {
         try {
-            // Give IntelliJ 500ms to register existing breakpoints before we
-            // send READY. The Python listener retries connecting for 1s, so
-            // this delay is safe even on slower systems.
-            Thread.sleep(500);
-            server.acceptAndHandshake(toOneBasedMap());
+            // Accept the connection IMMEDIATELY — the Python listener is blocked
+            // waiting for READY, so the process won't exit. Only after the TCP
+            // connection is established do we pause to let IntelliJ finish
+            // registering breakpoints before sending READY.
+            server.acceptAndHandshake(toOneBasedMap(), 300);
             server.startReadLoop();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         } catch (Exception e) {
-            LOG.warn("Debug handshake failed", e);
-            ApplicationManager.getApplication().invokeLater(() ->
-                    getSession().reportError("Debug handshake failed: " + e.getMessage()));
+            // If the session was already stopped (user clicked Stop, or process
+            // exited normally), a SocketException is expected — don't show dialog.
+            if (!getSession().isStopped()) {
+                LOG.warn("Debug handshake failed", e);
+                ApplicationManager.getApplication().invokeLater(() ->
+                        getSession().reportError("Debug handshake failed: " + e.getMessage()));
+            } else {
+                LOG.debug("Debug handshake interrupted because session stopped", e);
+            }
         }
     }
 

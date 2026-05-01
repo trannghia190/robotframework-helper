@@ -8,6 +8,8 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.PrintWriter;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.util.Map;
@@ -40,7 +42,12 @@ public class RobotDebugServer {
     private final Set<String> pendingBreakpoints = new CopyOnWriteArraySet<>();
 
     public RobotDebugServer() throws IOException {
-        this.serverSocket = new ServerSocket(0); // OS picks a free port
+        // Explicitly bind to IPv4 loopback so the Python listener's connect()
+        // to '127.0.0.1' always matches (avoids IPv4/IPv6 dual-stack confusion).
+        this.serverSocket = new ServerSocket();
+        this.serverSocket.bind(new InetSocketAddress(InetAddress.getByName("127.0.0.1"), 0));
+        // 30s timeout so accept() doesn't block forever if robot never connects.
+        this.serverSocket.setSoTimeout(30_000);
     }
 
     public int getPort() {
@@ -56,13 +63,22 @@ public class RobotDebugServer {
     }
 
     /**
-     * Blocks until the listener connects, sends all queued breakpoints, then sends READY.
-     * Call this in a background thread.
+     * Accepts the incoming connection (blocking), then waits {@code breakpointDelayMs}
+     * milliseconds for IntelliJ to finish registering existing breakpoints, then sends
+     * all breakpoints and READY to unblock the listener.
+     *
+     * <p>Call this in a background thread immediately — do NOT add an artificial delay
+     * before calling, because the robot process blocks waiting for READY and could be
+     * killed by the session if it appears to have exited.
      */
-    public void acceptAndHandshake(Map<String, Set<Integer>> breakpointsByFile) throws IOException {
-        clientSocket = serverSocket.accept();
+    public void acceptAndHandshake(Map<String, Set<Integer>> breakpointsByFile,
+                                   int breakpointDelayMs) throws IOException, InterruptedException {
+        clientSocket = serverSocket.accept();  // block until listener connects
         out = new PrintWriter(clientSocket.getOutputStream(), true);
         in  = new BufferedReader(new InputStreamReader(clientSocket.getInputStream()));
+
+        // Give IntelliJ time to call registerBreakpoint() for any existing breakpoints.
+        if (breakpointDelayMs > 0) Thread.sleep(breakpointDelayMs);
 
         // Send all current breakpoints before READY
         if (breakpointsByFile != null) {
