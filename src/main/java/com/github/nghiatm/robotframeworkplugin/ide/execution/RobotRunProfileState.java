@@ -81,16 +81,13 @@ public class RobotRunProfileState extends CommandLineState implements ProcessLis
         List<String> cmd = new ArrayList<>();
         cmd.add(pythonExe);
         cmd.add("-m");
+        cmd.add("robot.run");
 
         if (debugPort > 0) {
-            // robotcode debug mode
-            cmd.add("robotcode");
-            cmd.add("debug");
-            cmd.add("--tcp");
-            cmd.add(String.valueOf(debugPort));
-        } else {
-            // plain robot run
-            cmd.add("robot.run");
+            // Inject the bundled listener for debug mode
+            String listenerPath = extractDebugListener();
+            cmd.add("--listener");
+            cmd.add(listenerPath + ":" + debugPort);
         }
 
         // color output
@@ -212,6 +209,28 @@ public class RobotRunProfileState extends CommandLineState implements ProcessLis
             if (sdk != null) return sdk;
         }
         return null;
+    }
+
+    // ── debug listener extraction ─────────────────────────────────────────────
+
+    /**
+     * Extracts the bundled rf_debugger_listener.py to a temp file and returns its path.
+     * The file is reused across runs (overwritten each time to pick up plugin updates).
+     */
+    private static String extractDebugListener() throws CantRunException {
+        String tmpDir = System.getProperty("java.io.tmpdir");
+        java.io.File outFile = new java.io.File(tmpDir, "rf_debugger_listener.py");
+        try (java.io.InputStream in = RobotRunProfileState.class.getResourceAsStream(
+                "/debugger/rf_debugger_listener.py")) {
+            if (in == null) {
+                throw new CantRunException("Bundled debug listener not found in plugin resources.");
+            }
+            java.nio.file.Files.copy(in, outFile.toPath(),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        } catch (java.io.IOException e) {
+            throw new CantRunException("Failed to extract debug listener: " + e.getMessage());
+        }
+        return outFile.getAbsolutePath();
     }
 
     // ── ProcessListener ───────────────────────────────────────────────────────

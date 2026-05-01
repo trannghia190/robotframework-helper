@@ -1,0 +1,150 @@
+"""
+Robot Framework debug listener for RobotFramework Helper IntelliJ plugin.
+
+Usage: --listener /path/to/rf_debugger_listener.py:<port>
+
+Protocol (line-delimited UTF-8 over TCP):
+  IDE → Listener:
+    BREAKPOINT:<file>:<line>   set a breakpoint
+    CLEAR:<file>:<line>        clear a breakpoint
+    READY                      all breakpoints sent; start execution
+    CONTINUE                   resume
+    STEP_OVER                  step to next keyword at same/higher level
+    STEP_INTO                  step into next keyword
+    STOP                       abort the run
+
+  Listener → IDE:
+    STOPPED:<file>:<line>      paused at a breakpoint or step
+    ENDED                      run finished
+"""
+import socket
+import sys
+import threading
+
+
+class RFDebugListener:
+    ROBOT_LISTENER_API_VERSION = 2
+
+    def __init__(self, port=6612):
+        self._port = int(port)
+        self._breakpoints = set()   # "file:line" strings (normalised lower-case path)
+        self._pause_next = False
+        self._step_depth = None     # keyword depth when STEP_OVER was issued
+        self._depth = 0             # current keyword nesting depth
+        self._lock = threading.Lock()
+        self._resume_event = threading.Event()
+        self._sock = None
+        self._file = None
+
+        self._connect()
+        self._wait_for_ready()
+        self._reader_thread = threading.Thread(target=self._read_loop, daemon=True)
+        self._reader_thread.start()
+
+    # ── connection ────────────────────────────────────────────────────────────
+
+    def _connect(self):
+        self._sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        self._sock.connect(('localhost', self._port))
+        self._file = self._sock.makefile('rw', encoding='utf-8', errors='replace')
+
+    def _send(self, msg):
+        try:
+            self._file.write(msg + '\n')
+            self._file.flush()
+        except Exception:
+            pass
+
+    # ── initial handshake: receive breakpoints then READY ────────────────────
+
+    def _wait_for_ready(self):
+        try:
+            for raw in self._file:
+                line = raw.strip()
+                if not line:
+                    continue
+                if line == 'READY':
+                    break
+                self._apply_command(line)
+        except Exception:
+            pass
+
+    # ── background command reader ─────────────────────────────────────────────
+
+    def _read_loop(self):
+        try:
+            for raw in self._file:
+                line = raw.strip()
+                if not line:
+                    continue
+                self._apply_command(line)
+        except Exception:
+            pass
+
+    def _apply_command(self, line):
+        if line.startswith('BREAKPOINT:'):
+            rest = line[len('BREAKPOINT:'):]
+            with self._lock:
+                self._breakpoints.add(self._norm(rest))
+        elif line.startswith('CLEAR:'):
+            rest = line[len('CLEAR:'):]
+            with self._lock:
+                self._breakpoints.discard(self._norm(rest))
+        elif line == 'CONTINUE':
+            with self._lock:
+                self._pause_next = False
+                self._step_depth = None
+            self._resume_event.set()
+        elif line == 'STEP_OVER':
+            with self._lock:
+                self._step_depth = self._depth
+                self._pause_next = False
+            self._resume_event.set()
+        elif line == 'STEP_INTO':
+            with self._lock:
+                self._pause_next = True
+                self._step_depth = None
+            self._resume_event.set()
+        elif line == 'STOP':
+            self._resume_event.set()
+            sys.exit(0)
+
+    # ── listener callbacks ────────────────────────────────────────────────────
+
+    def start_keyword(self, name, attrs):
+        self._depth += 1
+        source = attrs.get('source') or ''
+        lineno = attrs.get('lineno') or 0
+        if source and lineno:
+            self._maybe_pause(source, int(lineno))
+
+    def end_keyword(self, name, attrs):
+        self._depth = max(0, self._depth - 1)
+
+    def close(self):
+        self._send('ENDED')
+        try:
+            self._sock.close()
+        except Exception:
+            pass
+
+    # ── pause logic ───────────────────────────────────────────────────────────
+
+    def _maybe_pause(self, source, lineno):
+        key = self._norm(source + ':' + str(lineno))
+        with self._lock:
+            bp_hit = key in self._breakpoints
+            step_hit = (self._pause_next or
+                        (self._step_depth is not None and self._depth <= self._step_depth))
+            if not bp_hit and not step_hit:
+                return
+            self._pause_next = False
+            self._step_depth = None
+
+        self._resume_event.clear()
+        self._send('STOPPED:' + source + ':' + str(lineno))
+        self._resume_event.wait()
+
+    @staticmethod
+    def _norm(path):
+        return path.replace('\\', '/').lower()

@@ -2,12 +2,11 @@ package com.github.nghiatm.robotframeworkplugin.ide.execution;
 
 import com.github.nghiatm.robotframeworkplugin.ide.execution.breakpoint.RobotLineBreakpointHandler;
 import com.github.nghiatm.robotframeworkplugin.ide.execution.breakpoint.RobotLineBreakpointProperties;
-import com.github.nghiatm.robotframeworkplugin.ide.execution.breakpoint.RobotLineBreakpointType;
-import com.google.gson.JsonArray;
-import com.google.gson.JsonObject;
 import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.vfs.LocalFileSystem;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.ui.ColoredTextContainer;
 import com.intellij.ui.SimpleTextAttributes;
 import com.intellij.xdebugger.XDebugProcess;
 import com.intellij.xdebugger.XDebugSession;
@@ -23,166 +22,100 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * XDebugProcess implementation that connects to a robotcode debug server
- * via the Debug Adapter Protocol (DAP) over TCP.
+ * XDebugProcess that communicates with the bundled rf_debugger_listener.py
+ * via the simple line-based protocol in RobotDebugServer.
  */
 public class RoboDebuggerProcess extends XDebugProcess {
 
-    private final int port;
-    private final DapClient dapClient = new DapClient();
+    private static final Logger LOG = Logger.getInstance(RoboDebuggerProcess.class);
+
+    private final RobotDebugServer server;
     private final RobotLineBreakpointHandler breakpointHandler;
-    private final AtomicInteger activeThreadId = new AtomicInteger(-1);
 
-    // Pending breakpoints registered before DAP session is initialized
-    private final Map<String, List<XLineBreakpoint<RobotLineBreakpointProperties>>> pendingBreakpoints =
-            new ConcurrentHashMap<>();
-    private volatile boolean sessionInitialized = false;
+    /** breakpointsByFile: file path → set of 0-based line numbers (IntelliJ convention) */
+    private final Map<String, Set<Integer>> breakpointsByFile = new ConcurrentHashMap<>();
 
-    public RoboDebuggerProcess(@NotNull XDebugSession session, int port) {
+    public RoboDebuggerProcess(@NotNull XDebugSession session, @NotNull RobotDebugServer server) {
         super(session);
-        this.port = port;
+        this.server = server;
         this.breakpointHandler = new RobotLineBreakpointHandler(this);
-        dapClient.setEventHandler(this::handleEvent);
-        ApplicationManager.getApplication().executeOnPooledThread(this::initSession);
+
+        server.setOnStopped(this::handleStopped);
+        server.setOnEnded(() ->
+                ApplicationManager.getApplication().invokeLater(() -> getSession().stop()));
+
+        // Start handshake in background. A short delay lets IntelliJ register
+        // existing breakpoints via registerBreakpoint() before we send READY.
+        ApplicationManager.getApplication().executeOnPooledThread(this::runHandshake);
     }
 
-    // ── lifecycle ────────────────────────────────────────────────────────────
-
-    private void initSession() {
+    private void runHandshake() {
         try {
-            // Wait for the robotcode debug server to start (up to 15s)
-            connectWithRetry("127.0.0.1", port, 15_000, 200);
-
-            JsonObject initArgs = new JsonObject();
-            initArgs.addProperty("clientID", "RobotFrameworkHelper");
-            initArgs.addProperty("clientName", "RobotFramework Helper");
-            initArgs.addProperty("adapterID", "robotcode");
-            initArgs.addProperty("locale", "en");
-            initArgs.addProperty("linesStartAt1", true);
-            initArgs.addProperty("columnsStartAt1", true);
-            initArgs.addProperty("pathFormat", "path");
-            initArgs.addProperty("supportsVariableType", true);
-            dapClient.sendRequestSync("initialize", initArgs);
-            // "initialized" event triggers sendAllBreakpoints() + configurationDone
-
+            Thread.sleep(200); // allow breakpoint registration to complete
+            server.acceptAndHandshake(toOneBasedMap());
+            server.startReadLoop();
         } catch (Exception e) {
-            getSession().reportError("Failed to connect to robotcode debug server on port " + port + ": " + e.getMessage());
-            getSession().stop();
+            LOG.warn("Debug handshake failed", e);
+            ApplicationManager.getApplication().invokeLater(() ->
+                    getSession().reportError("Debug handshake failed: " + e.getMessage()));
         }
     }
 
-    private void connectWithRetry(String host, int port, long timeoutMs, long retryMs) throws Exception {
-        long start = System.currentTimeMillis();
-        while (System.currentTimeMillis() - start < timeoutMs) {
-            try {
-                dapClient.connect(host, port);
-                return;
-            } catch (Exception ignored) {
-                Thread.sleep(retryMs);
-            }
+    /** Converts internal 0-based line map to 1-based for the listener. */
+    private Map<String, Set<Integer>> toOneBasedMap() {
+        Map<String, Set<Integer>> result = new ConcurrentHashMap<>();
+        for (Map.Entry<String, Set<Integer>> entry : breakpointsByFile.entrySet()) {
+            Set<Integer> lines1 = ConcurrentHashMap.newKeySet();
+            for (int line0 : entry.getValue()) lines1.add(line0 + 1);
+            result.put(entry.getKey(), lines1);
         }
-        throw new Exception("Timed out waiting for DAP server on " + host + ":" + port);
+        return result;
     }
 
-    private void handleEvent(JsonObject event) {
-        String eventName = event.has("event") ? event.get("event").getAsString() : "";
-        switch (eventName) {
-            case "initialized":
-                sessionInitialized = true;
-                sendAllBreakpoints();
-                JsonObject cdArgs = new JsonObject();
-                dapClient.sendRequestNoWait("configurationDone", cdArgs);
-                break;
-            case "stopped":
-                handleStopped(event);
-                break;
-            case "terminated":
-            case "exited":
-                ApplicationManager.getApplication().invokeLater(() -> getSession().stop());
-                break;
-            default:
-                break;
-        }
+    // ── breakpoints ───────────────────────────────────────────────────────────
+
+    public void registerBreakpoint(@NotNull XLineBreakpoint<RobotLineBreakpointProperties> bp) {
+        XSourcePosition pos = bp.getSourcePosition();
+        if (pos == null) return;
+        String path = pos.getFile().getPath();
+        int line = pos.getLine(); // 0-based
+        breakpointsByFile.computeIfAbsent(path, k -> ConcurrentHashMap.newKeySet()).add(line);
+        server.addBreakpoint(path, line + 1); // listener uses 1-based
     }
 
-    private void handleStopped(JsonObject event) {
-        JsonObject body = event.has("body") ? event.getAsJsonObject("body") : new JsonObject();
-        int threadId = body.has("threadId") ? body.get("threadId").getAsInt() : 1;
-        activeThreadId.set(threadId);
+    public void unregisterBreakpoint(@NotNull XLineBreakpoint<RobotLineBreakpointProperties> bp) {
+        XSourcePosition pos = bp.getSourcePosition();
+        if (pos == null) return;
+        String path = pos.getFile().getPath();
+        int line = pos.getLine();
+        Set<Integer> lines = breakpointsByFile.get(path);
+        if (lines != null) lines.remove(line);
+        server.removeBreakpoint(path, line + 1);
+    }
 
-        // Query the top stack frame to get source position
-        JsonObject stArgs = new JsonObject();
-        stArgs.addProperty("threadId", threadId);
-        stArgs.addProperty("startFrame", 0);
-        stArgs.addProperty("levels", 20);
-        JsonObject stResponse = dapClient.sendRequestSync("stackTrace", stArgs);
+    // ── stopped event ─────────────────────────────────────────────────────────
 
-        List<FrameInfo> frames = parseFrames(stResponse);
+    private void handleStopped(@NotNull String filePath, int lineNo1Based) {
+        VirtualFile vf = LocalFileSystem.getInstance().findFileByPath(filePath);
+        if (vf == null) {
+            // Try case-insensitive lookup on some systems
+            vf = LocalFileSystem.getInstance().refreshAndFindFileByPath(filePath);
+        }
+        final VirtualFile finalVf = vf;
+        final int line0 = lineNo1Based - 1; // convert to 0-based
 
         ApplicationManager.getApplication().invokeLater(() ->
-                getSession().positionReached(new RobotSuspendContext(threadId, frames)));
+                getSession().positionReached(new RobotSuspendContext(finalVf, line0, filePath)));
     }
 
-    // ── breakpoints ──────────────────────────────────────────────────────────
-
-    public void registerBreakpoint(XLineBreakpoint<RobotLineBreakpointProperties> bp) {
-        String path = getPath(bp);
-        if (path == null) return;
-        pendingBreakpoints.computeIfAbsent(path, k -> new ArrayList<>()).add(bp);
-        if (sessionInitialized) sendBreakpointsForFile(path);
-    }
-
-    public void unregisterBreakpoint(XLineBreakpoint<RobotLineBreakpointProperties> bp) {
-        String path = getPath(bp);
-        if (path == null) return;
-        List<XLineBreakpoint<RobotLineBreakpointProperties>> list = pendingBreakpoints.get(path);
-        if (list != null) {
-            list.remove(bp);
-            if (sessionInitialized) sendBreakpointsForFile(path);
-        }
-    }
-
-    private void sendAllBreakpoints() {
-        for (String path : pendingBreakpoints.keySet()) {
-            sendBreakpointsForFile(path);
-        }
-    }
-
-    private void sendBreakpointsForFile(String path) {
-        List<XLineBreakpoint<RobotLineBreakpointProperties>> bps =
-                pendingBreakpoints.getOrDefault(path, List.of());
-
-        JsonObject source = new JsonObject();
-        source.addProperty("path", path);
-
-        JsonArray breakpointsArr = new JsonArray();
-        for (XLineBreakpoint<RobotLineBreakpointProperties> bp : bps) {
-            JsonObject b = new JsonObject();
-            b.addProperty("line", bp.getLine() + 1); // DAP is 1-based
-            breakpointsArr.add(b);
-        }
-
-        JsonObject args = new JsonObject();
-        args.add("source", source);
-        args.add("breakpoints", breakpointsArr);
-        dapClient.sendRequestNoWait("setBreakpoints", args);
-    }
-
-    @Nullable
-    private static String getPath(XLineBreakpoint<?> bp) {
-        XSourcePosition pos = bp.getSourcePosition();
-        if (pos == null) return null;
-        VirtualFile vf = pos.getFile();
-        return vf != null ? vf.getPath() : null;
-    }
-
-    // ── XDebugProcess overrides ───────────────────────────────────────────────
+    // ── XDebugProcess ─────────────────────────────────────────────────────────
 
     @Override
     public @NotNull XDebuggerEditorsProvider getEditorsProvider() {
@@ -196,84 +129,38 @@ public class RoboDebuggerProcess extends XDebugProcess {
 
     @Override
     public void resume(@Nullable XSuspendContext context) {
-        JsonObject args = new JsonObject();
-        args.addProperty("threadId", activeThreadId.get());
-        dapClient.sendRequestNoWait("continue", args);
+        server.sendContinue();
     }
 
     @Override
     public void startStepOver(@Nullable XSuspendContext context) {
-        JsonObject args = new JsonObject();
-        args.addProperty("threadId", activeThreadId.get());
-        dapClient.sendRequestNoWait("next", args);
+        server.sendStepOver();
     }
 
     @Override
     public void startStepInto(@Nullable XSuspendContext context) {
-        JsonObject args = new JsonObject();
-        args.addProperty("threadId", activeThreadId.get());
-        dapClient.sendRequestNoWait("stepIn", args);
+        server.sendStepInto();
     }
 
     @Override
     public void startStepOut(@Nullable XSuspendContext context) {
-        JsonObject args = new JsonObject();
-        args.addProperty("threadId", activeThreadId.get());
-        dapClient.sendRequestNoWait("stepOut", args);
+        // Listener doesn't distinguish step-out; treat as continue
+        server.sendContinue();
     }
 
     @Override
     public void stop() {
-        JsonObject args = new JsonObject();
-        args.addProperty("restart", false);
-        dapClient.sendRequestNoWait("disconnect", args);
-        dapClient.disconnect();
+        server.sendStop();
+        server.close();
     }
 
-    // ── helpers ───────────────────────────────────────────────────────────────
+    // ── suspend context / stack frame ─────────────────────────────────────────
 
-    private static List<FrameInfo> parseFrames(@Nullable JsonObject response) {
-        List<FrameInfo> result = new ArrayList<>();
-        if (response == null) return result;
-        JsonObject body = response.has("body") ? response.getAsJsonObject("body") : null;
-        if (body == null || !body.has("stackFrames")) return result;
-        JsonArray frames = body.getAsJsonArray("stackFrames");
-        for (int i = 0; i < frames.size(); i++) {
-            JsonObject frame = frames.get(i).getAsJsonObject();
-            int id = frame.has("id") ? frame.get("id").getAsInt() : -1;
-            String name = frame.has("name") ? frame.get("name").getAsString() : "frame";
-            int line = frame.has("line") ? frame.get("line").getAsInt() : 0;
-            String path = null;
-            if (frame.has("source")) {
-                JsonObject src = frame.getAsJsonObject("source");
-                if (src.has("path")) path = src.get("path").getAsString();
-            }
-            result.add(new FrameInfo(id, name, path, line));
-        }
-        return result;
-    }
-
-    // ── inner data classes ────────────────────────────────────────────────────
-
-    private static class FrameInfo {
-        final int id;
-        final String name;
-        @Nullable final String path;
-        final int line; // 1-based (DAP)
-
-        FrameInfo(int id, String name, @Nullable String path, int line) {
-            this.id = id;
-            this.name = name;
-            this.path = path;
-            this.line = line;
-        }
-    }
-
-    private class RobotSuspendContext extends XSuspendContext {
+    private static class RobotSuspendContext extends XSuspendContext {
         private final RobotExecutionStack stack;
 
-        RobotSuspendContext(int threadId, List<FrameInfo> frames) {
-            this.stack = new RobotExecutionStack(threadId, frames);
+        RobotSuspendContext(@Nullable VirtualFile vf, int line0, @NotNull String rawPath) {
+            this.stack = new RobotExecutionStack(vf, line0, rawPath);
         }
 
         @Override
@@ -288,53 +175,51 @@ public class RoboDebuggerProcess extends XDebugProcess {
     }
 
     private static class RobotExecutionStack extends XExecutionStack {
-        private final List<FrameInfo> frames;
+        private final RobotStackFrame topFrame;
 
-        RobotExecutionStack(int threadId, List<FrameInfo> frames) {
-            super("Thread " + threadId);
-            this.frames = frames;
+        RobotExecutionStack(@Nullable VirtualFile vf, int line0, @NotNull String rawPath) {
+            super("Robot Framework");
+            this.topFrame = new RobotStackFrame(vf, line0, rawPath);
         }
 
         @Override
         public @Nullable XStackFrame getTopFrame() {
-            return frames.isEmpty() ? null : new RobotStackFrame(frames.get(0));
+            return topFrame;
         }
 
         @Override
         public void computeStackFrames(int firstFrameIndex, @NotNull XStackFrameContainer container) {
-            List<XStackFrame> result = new ArrayList<>();
-            for (int i = firstFrameIndex; i < frames.size(); i++) {
-                result.add(new RobotStackFrame(frames.get(i)));
-            }
-            container.addStackFrames(result, true);
+            List<XStackFrame> frames = firstFrameIndex == 0
+                    ? Collections.singletonList(topFrame)
+                    : new ArrayList<>();
+            container.addStackFrames(frames, true);
         }
     }
 
     private static class RobotStackFrame extends XStackFrame {
-        private final FrameInfo info;
+        @Nullable private final VirtualFile vf;
+        private final int line0;
+        @NotNull private final String rawPath;
 
-        RobotStackFrame(FrameInfo info) {
-            this.info = info;
+        RobotStackFrame(@Nullable VirtualFile vf, int line0, @NotNull String rawPath) {
+            this.vf = vf;
+            this.line0 = line0;
+            this.rawPath = rawPath;
         }
 
         @Override
         public @Nullable XSourcePosition getSourcePosition() {
-            if (info.path == null) return null;
-            VirtualFile vf = LocalFileSystem.getInstance().findFileByPath(info.path);
             if (vf == null) return null;
-            return XDebuggerUtil.getInstance().createPosition(vf, info.line - 1); // convert to 0-based
+            return XDebuggerUtil.getInstance().createPosition(vf, line0);
         }
 
         @Override
-        public void customizePresentation(@NotNull com.intellij.ui.ColoredTextContainer component) {
-            component.append(info.name, SimpleTextAttributes.REGULAR_ATTRIBUTES);
-            if (info.path != null) {
-                String shortPath = info.path.contains("/")
-                        ? info.path.substring(info.path.lastIndexOf('/') + 1)
-                        : info.path;
-                component.append("  " + shortPath + ":" + info.line,
-                        SimpleTextAttributes.GRAYED_ATTRIBUTES);
-            }
+        public void customizePresentation(@NotNull ColoredTextContainer component) {
+            String name = rawPath.contains("/")
+                    ? rawPath.substring(rawPath.lastIndexOf('/') + 1)
+                    : rawPath;
+            component.append(name, SimpleTextAttributes.REGULAR_ATTRIBUTES);
+            component.append(":" + (line0 + 1), SimpleTextAttributes.GRAYED_ATTRIBUTES);
         }
     }
 }

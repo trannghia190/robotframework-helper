@@ -13,7 +13,6 @@ import com.intellij.xdebugger.XDebugProcess;
 import com.intellij.xdebugger.XDebugProcessStarter;
 import com.intellij.xdebugger.XDebugSession;
 import com.intellij.xdebugger.XDebuggerManager;
-import com.github.nghiatm.robotframeworkplugin.psi.util.NetUtil;
 import org.jetbrains.annotations.NonNls;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.concurrency.Promise;
@@ -42,17 +41,27 @@ public class RobotDebugProgramRunner extends AsyncProgramRunner<RunnerSettings> 
         FileDocumentManager.getInstance().saveAllDocuments();
 
         RobotRunProfileState robotState = (RobotRunProfileState) state;
-        int port = NetUtil.findFreePort(RobotRunProfileState.DEBUGGER_DEFAULT_PORT, null);
 
-        // Start the robotcode debug process (robot test runner with DAP listener)
+        // Create the debug server first so we know the port
+        RobotDebugServer server;
+        try {
+            server = new RobotDebugServer();
+        } catch (Exception e) {
+            throw new ExecutionException("Cannot open debug server socket: " + e.getMessage(), e);
+        }
+        int port = server.getPort();
+
+        // Tell the run profile to inject the listener at the chosen port
         robotState.setDebugPort(port);
-        robotState.startProcess(); // starts the process in background
 
         XDebugSession session = XDebuggerManager.getInstance(environment.getProject())
                 .startSession(environment, new XDebugProcessStarter() {
                     @Override
-                    public @NotNull XDebugProcess start(@NotNull XDebugSession xDebugSession) {
-                        return new RoboDebuggerProcess(xDebugSession, port);
+                    public @NotNull XDebugProcess start(@NotNull XDebugSession xDebugSession) throws ExecutionException {
+                        // Start the robot process (with --listener injected)
+                        robotState.startProcess();
+                        // Create the debug process — it starts the handshake in background
+                        return new RoboDebuggerProcess(xDebugSession, server);
                     }
                 });
 
