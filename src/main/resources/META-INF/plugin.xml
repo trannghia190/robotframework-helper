@@ -139,11 +139,19 @@
                          implementationClass="com.github.nghiatm.robotframeworkplugin.ide.inspections.complexity.RobotNestedVariableDefinition"/>
         <!-- Inspections: Deprecated -->
         <!-- TODO: inspection: warn: deprecated settings; '*** user keywords ***', timeout, etc -->
-        <runConfigurationProducer implementation="com.github.nghiatm.robotframeworkplugin.ide.execution.RobotRunnerConfigurationProducer"/>
+        <runConfigurationProducer implementation="com.github.nghiatm.robotframeworkplugin.ide.execution.RobotRunConfigurationProducerV2"/>
 
         <runLineMarkerContributor language="Robot" id="gradleGroovyRunLineMarkerProvider"
                                   implementationClass="com.github.nghiatm.robotframeworkplugin.ide.execution.RobotRunLineMarkerProvider"/>
 
+        <programRunner implementation="com.github.nghiatm.robotframeworkplugin.ide.execution.RobotProgramRunner"/>
+        <programRunner implementation="com.github.nghiatm.robotframeworkplugin.ide.execution.RobotDebugProgramRunner"/>
+        <configurationType implementation="com.github.nghiatm.robotframeworkplugin.ide.execution.RobotConfigurationType"/>
+
+        <xdebugger.breakpointType
+                implementation="com.github.nghiatm.robotframeworkplugin.ide.execution.breakpoint.RobotLineBreakpointType"/>
+        <xdebugger.breakpointType
+                implementation="com.github.nghiatm.robotframeworkplugin.ide.execution.breakpoint.RobotExceptionBreakpointType"/>
 
         <notificationGroup id="robotframework.helper.debug"
                            displayType="NONE"

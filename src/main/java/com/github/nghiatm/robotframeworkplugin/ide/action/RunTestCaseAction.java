@@ -1,9 +1,12 @@
 package com.github.nghiatm.robotframeworkplugin.ide.action;
 
 import com.github.nghiatm.robotframeworkplugin.ide.config.RobotOptionsProvider;
+import com.github.nghiatm.robotframeworkplugin.ide.execution.RobotConfigurationType;
+import com.github.nghiatm.robotframeworkplugin.ide.execution.RobotRunConfiguration;
 import com.github.nghiatm.robotframeworkplugin.psi.RobotFeatureFileType;
 import com.github.nghiatm.robotframeworkplugin.psi.element.KeywordDefinitionImpl;
 import com.github.nghiatm.robotframeworkplugin.psi.util.LogUtil;
+import com.intellij.execution.ExecutionException;
 import com.intellij.execution.Executor;
 import com.intellij.execution.ExecutorRegistry;
 import com.intellij.execution.RunManager;
@@ -12,28 +15,18 @@ import com.intellij.execution.executors.DefaultRunExecutor;
 import com.intellij.execution.runners.ExecutionEnvironment;
 import com.intellij.execution.runners.ExecutionEnvironmentBuilder;
 import com.intellij.execution.runners.ProgramRunner;
-import com.intellij.execution.ui.ConsoleView;
 import com.intellij.icons.AllIcons;
-import com.intellij.openapi.actionSystem.ActionManager;
-import com.intellij.openapi.actionSystem.ActionToolbar;
 import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.actionSystem.AnActionEvent;
-import com.intellij.openapi.actionSystem.DefaultActionGroup;
 import com.intellij.openapi.actionSystem.LangDataKeys;
 import com.intellij.openapi.actionSystem.PlatformDataKeys;
 import com.intellij.openapi.editor.Editor;
 import com.intellij.openapi.project.Project;
-import com.intellij.openapi.projectRoots.Sdk;
-import com.intellij.openapi.roots.ProjectRootManager;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiElement;
-import com.jetbrains.python.run.PythonConfigurationType;
-import com.jetbrains.python.run.PythonRunConfiguration;
 import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.NotNull;
 
-import javax.swing.*;
-import java.awt.*;
 import java.util.Arrays;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -160,62 +153,93 @@ public class RunTestCaseAction extends AnAction {
         }
         name = StringUtils.join("[", displayName, "]"," ", name);
         RunManager runManager = RunManager.getInstance(project);
-        RunnerAndConfigurationSettings configurationSettings = runManager.findConfigurationByTypeAndName(PythonConfigurationType.getInstance().getId(), name);
-        PythonRunConfiguration runConfig = null;
+        RunnerAndConfigurationSettings configurationSettings = runManager.findConfigurationByTypeAndName(RobotConfigurationType.getInstance().getId(), name);
+        RobotRunConfiguration runConfig = null;
         if (configurationSettings == null){
             LogUtil.debug("Create new config", "RunTestCaseAction", "executeRunConfig", project);
-            configurationSettings = runManager.createConfiguration(name, PythonConfigurationType.getInstance().getConfigurationFactories()[0]);
-            runConfig = (PythonRunConfiguration) configurationSettings.getConfiguration();
+            configurationSettings = runManager.createConfiguration(name, RobotConfigurationType.getInstance().getConfigurationFactories()[0]);
+            runConfig = (RobotRunConfiguration) configurationSettings.getConfiguration();
         }else{
             LogUtil.debug("Get exist runconfig", "RunTestCaseAction", "executeRunConfig", project);
-            runConfig = (PythonRunConfiguration) configurationSettings.getConfiguration();
-        }
-        runConfig.setUseModuleSdk(false);
-        runConfig.setModuleMode(true);
-        runConfig.setScriptName(scriptName);
-        runConfig.setWorkingDirectory(project.getBasePath());
-        runConfig.setScriptParameters(scriptParams);
-        Sdk sdk = ProjectRootManager.getInstance(project).getProjectSdk();
-        if (sdk != null) {
-            runConfig.setSdkHome(sdk.getHomePath());
+            runConfig = (RobotRunConfiguration) configurationSettings.getConfiguration();
         }
         runConfig.setName(name);
         runManager.addConfiguration(configurationSettings);
         runManager.setSelectedConfiguration(configurationSettings);
-        try {
-            // Get the runner and execute the configuration
-            Executor executor = ExecutorRegistry.getInstance().getExecutorById(DefaultRunExecutor.EXECUTOR_ID);
-            ProgramRunner runner = ProgramRunner.getRunner(executor.getId(), runConfig);
-            // Build environment
-            ExecutionEnvironmentBuilder environmentBuilder = ExecutionEnvironmentBuilder.create(executor, runConfig);
-            ExecutionEnvironment environment = environmentBuilder.build(descriptor -> {
-                ConsoleView consoleView = (ConsoleView) descriptor.getExecutionConsole();
-                //JComponent consoleComponent = consoleView.getComponent();
-//                JComponent consoleComponent = (JComponent) consoleView.getComponent().getParent().getParent().getParent().getParent().getParent().getParent().getParent().getComponent(0);
-//                JComponent consoleComponent = (JComponent) consoleView.getComponent().getParent().getParent().getComponent(4);
-//                JComponent consoleComponent = (JComponent) consoleView.getComponent().getParent().getParent().getComponent(3);
-                Component[] components = consoleView.getComponent().getParent().getParent().getComponents();
-                for (Component component : components) {
-                    if (component instanceof JPanel && ((JPanel) component).getComponentCount() > 0 && ((JPanel) component).getComponent(0) instanceof ActionToolbar){
-                        JComponent consoleComponent = (JComponent) component;
-                        DefaultActionGroup actionGroup = new DefaultActionGroup();
-                        actionGroup.add(new ShowResultAction());
-                        ActionToolbar actionToolbar = ActionManager.getInstance().createActionToolbar("MyToolbar", actionGroup, true);
-                        consoleComponent.add(actionToolbar.getComponent(), BorderLayout.PAGE_START);
-                        consoleComponent.revalidate();
-                        consoleComponent.repaint();
-                        break;
-                    }
-                }
 
-//                ActionToolbar actionToolbar = ((ActionToolbar)((JComponent)consoleComponent).getComponent(0)); // get action toolbar
-            });
-
-            //Execute
-            runner.execute(environment);
-        } catch (Exception ex) {
-            ex.printStackTrace();
+        Executor executor = ExecutorRegistry.getInstance().getExecutorById(DefaultRunExecutor.EXECUTOR_ID);
+        ProgramRunner runner = ProgramRunner.getRunner(executor.getId(), runConfig);
+        if (runner != null) {
+            ExecutionEnvironmentBuilder builder = null;
+            try {
+                builder = ExecutionEnvironmentBuilder.create(executor, configurationSettings);
+            } catch (ExecutionException e) {
+                throw new RuntimeException(e);
+            }
+            ExecutionEnvironment environment = builder.build();
+            try {
+                runner.execute(environment);
+            } catch (ExecutionException e) {
+                throw new RuntimeException(e);
+            }
         }
+
+//        RunnerAndConfigurationSettings configurationSettings = runManager.findConfigurationByTypeAndName(PythonConfigurationType.getInstance().getId(), name);
+//        PythonRunConfiguration runConfig = null;
+//        if (configurationSettings == null){
+//            LogUtil.debug("Create new config", "RunTestCaseAction", "executeRunConfig", project);
+//            configurationSettings = runManager.createConfiguration(name, PythonConfigurationType.getInstance().getConfigurationFactories()[0]);
+//            runConfig = (PythonRunConfiguration) configurationSettings.getConfiguration();
+//        }else{
+//            LogUtil.debug("Get exist runconfig", "RunTestCaseAction", "executeRunConfig", project);
+//            runConfig = (PythonRunConfiguration) configurationSettings.getConfiguration();
+//        }
+//        runConfig.setUseModuleSdk(false);
+//        runConfig.setModuleMode(true);
+//        runConfig.setScriptName(scriptName);
+//        runConfig.setWorkingDirectory(project.getBasePath());
+//        runConfig.setScriptParameters(scriptParams);
+//        Sdk sdk = ProjectRootManager.getInstance(project).getProjectSdk();
+//        if (sdk != null) {
+//            runConfig.setSdkHome(sdk.getHomePath());
+//        }
+//        runConfig.setName(name);
+//        runManager.addConfiguration(configurationSettings);
+//        runManager.setSelectedConfiguration(configurationSettings);
+//        try {
+//            // Get the runner and execute the configuration
+//            Executor executor = ExecutorRegistry.getInstance().getExecutorById(DefaultRunExecutor.EXECUTOR_ID);
+//            ProgramRunner runner = ProgramRunner.getRunner(executor.getId(), runConfig);
+//            // Build environment
+//            ExecutionEnvironmentBuilder environmentBuilder = ExecutionEnvironmentBuilder.create(executor, runConfig);
+//            ExecutionEnvironment environment = environmentBuilder.build(descriptor -> {
+//                ConsoleView consoleView = (ConsoleView) descriptor.getExecutionConsole();
+//                //JComponent consoleComponent = consoleView.getComponent();
+////                JComponent consoleComponent = (JComponent) consoleView.getComponent().getParent().getParent().getParent().getParent().getParent().getParent().getParent().getComponent(0);
+////                JComponent consoleComponent = (JComponent) consoleView.getComponent().getParent().getParent().getComponent(4);
+////                JComponent consoleComponent = (JComponent) consoleView.getComponent().getParent().getParent().getComponent(3);
+//                Component[] components = consoleView.getComponent().getParent().getParent().getComponents();
+//                for (Component component : components) {
+//                    if (component instanceof JPanel && ((JPanel) component).getComponentCount() > 0 && ((JPanel) component).getComponent(0) instanceof ActionToolbar){
+//                        JComponent consoleComponent = (JComponent) component;
+//                        DefaultActionGroup actionGroup = new DefaultActionGroup();
+//                        actionGroup.add(new ShowResultAction());
+//                        ActionToolbar actionToolbar = ActionManager.getInstance().createActionToolbar("MyToolbar", actionGroup, true);
+//                        consoleComponent.add(actionToolbar.getComponent(), BorderLayout.PAGE_START);
+//                        consoleComponent.revalidate();
+//                        consoleComponent.repaint();
+//                        break;
+//                    }
+//                }
+//
+////                ActionToolbar actionToolbar = ((ActionToolbar)((JComponent)consoleComponent).getComponent(0)); // get action toolbar
+//            });
+//
+//            //Execute
+//            runner.execute(environment);
+//        } catch (Exception ex) {
+//            ex.printStackTrace();
+//        }
     }
 
     private void executeRunConfig(Project project, String scriptParams, String name) {

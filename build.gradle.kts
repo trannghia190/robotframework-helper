@@ -30,6 +30,7 @@ dependencies {
     detektPlugins("io.gitlab.arturbosch.detekt:detekt-formatting:1.15.0")
     implementation("org.apache.commons:commons-lang3:3.14.0")
     implementation("it.unimi.dsi:fastutil:8.5.13")
+    implementation("com.google.code.gson:gson:2.10.1")
 }
 
 // Configure gradle-intellij-plugin plugin.
