@@ -5,6 +5,7 @@ import com.intellij.execution.configurations.RunProfile;
 import com.intellij.execution.configurations.RunProfileState;
 import com.intellij.execution.configurations.RunnerSettings;
 import com.intellij.execution.executors.DefaultDebugExecutor;
+import com.intellij.execution.process.ProcessHandler;
 import com.intellij.execution.runners.AsyncProgramRunner;
 import com.intellij.execution.runners.ExecutionEnvironment;
 import com.intellij.execution.ui.RunContentDescriptor;
@@ -54,14 +55,20 @@ public class RobotDebugProgramRunner extends AsyncProgramRunner<RunnerSettings> 
         // Tell the run profile to inject the listener at the chosen port
         robotState.setDebugPort(port);
 
+        // Start the robot process now (the server socket is already bound at OS level,
+        // so the listener can connect even before Java calls accept()).
+        ProcessHandler processHandler = robotState.startProcess();
+        // Must call startNotify() so the OS pipe buffers are drained (otherwise robot
+        // will block when stdout fills up and the listener will never run).
+        processHandler.startNotify();
+
         XDebugSession session = XDebuggerManager.getInstance(environment.getProject())
                 .startSession(environment, new XDebugProcessStarter() {
                     @Override
                     public @NotNull XDebugProcess start(@NotNull XDebugSession xDebugSession) throws ExecutionException {
-                        // Start the robot process (with --listener injected)
-                        robotState.startProcess();
-                        // Create the debug process — it starts the handshake in background
-                        return new RoboDebuggerProcess(xDebugSession, server);
+                        // Wire the real process handler into the debug process so the
+                        // session can track termination and show console output.
+                        return new RoboDebuggerProcess(xDebugSession, server, processHandler);
                     }
                 });
 

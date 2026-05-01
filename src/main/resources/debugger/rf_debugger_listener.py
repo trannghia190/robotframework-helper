@@ -44,9 +44,21 @@ class RFDebugListener:
     # ── connection ────────────────────────────────────────────────────────────
 
     def _connect(self):
-        self._sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        self._sock.connect(('localhost', self._port))
-        self._file = self._sock.makefile('rw', encoding='utf-8', errors='replace')
+        # Retry a few times in case the IDE server socket isn't ready yet.
+        import time
+        last_err = None
+        for attempt in range(20):  # retry for up to 2 seconds
+            try:
+                sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+                # Use explicit IPv4 loopback to avoid localhost→::1 mismatches.
+                sock.connect(('127.0.0.1', self._port))
+                self._sock = sock
+                self._file = self._sock.makefile('rw', encoding='utf-8', errors='replace')
+                return
+            except OSError as e:
+                last_err = e
+                time.sleep(0.1)
+        raise RuntimeError(f"rf_debugger_listener: could not connect to IDE on port {self._port}: {last_err}")
 
     def _send(self, msg):
         try:

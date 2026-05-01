@@ -2,6 +2,9 @@ package com.github.nghiatm.robotframeworkplugin.ide.execution;
 
 import com.github.nghiatm.robotframeworkplugin.ide.execution.breakpoint.RobotLineBreakpointHandler;
 import com.github.nghiatm.robotframeworkplugin.ide.execution.breakpoint.RobotLineBreakpointProperties;
+import com.intellij.execution.process.ProcessAdapter;
+import com.intellij.execution.process.ProcessEvent;
+import com.intellij.execution.process.ProcessHandler;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.vfs.LocalFileSystem;
@@ -37,19 +40,40 @@ public class RoboDebuggerProcess extends XDebugProcess {
     private static final Logger LOG = Logger.getInstance(RoboDebuggerProcess.class);
 
     private final RobotDebugServer server;
+    private final ProcessHandler processHandler;
     private final RobotLineBreakpointHandler breakpointHandler;
 
     /** breakpointsByFile: file path → set of 0-based line numbers (IntelliJ convention) */
     private final Map<String, Set<Integer>> breakpointsByFile = new ConcurrentHashMap<>();
 
-    public RoboDebuggerProcess(@NotNull XDebugSession session, @NotNull RobotDebugServer server) {
+    public RoboDebuggerProcess(@NotNull XDebugSession session,
+                                @NotNull RobotDebugServer server,
+                                @NotNull ProcessHandler processHandler) {
         super(session);
         this.server = server;
+        this.processHandler = processHandler;
         this.breakpointHandler = new RobotLineBreakpointHandler(this);
+
+        // Register the OS process with the session so IntelliJ tracks termination
+        // and routes stdout/stderr to the debug console.
+        // (setProcessHandler doesn't exist; doGetProcessHandler is overridden below)
 
         server.setOnStopped(this::handleStopped);
         server.setOnEnded(() ->
-                ApplicationManager.getApplication().invokeLater(() -> getSession().stop()));
+                ApplicationManager.getApplication().invokeLater(() -> {
+                    if (!getSession().isStopped()) getSession().stop();
+                }));
+
+        // When the OS process exits (e.g. robot finishes without breakpoints), stop the session.
+        processHandler.addProcessListener(new ProcessAdapter() {
+            @Override
+            public void processTerminated(@NotNull ProcessEvent event) {
+                server.close();
+                ApplicationManager.getApplication().invokeLater(() -> {
+                    if (!getSession().isStopped()) getSession().stop();
+                });
+            }
+        });
 
         // Start handshake in background. A short delay lets IntelliJ register
         // existing breakpoints via registerBreakpoint() before we send READY.
@@ -58,7 +82,10 @@ public class RoboDebuggerProcess extends XDebugProcess {
 
     private void runHandshake() {
         try {
-            Thread.sleep(200); // allow breakpoint registration to complete
+            // Give IntelliJ 500ms to register existing breakpoints before we
+            // send READY. The Python listener retries connecting for 1s, so
+            // this delay is safe even on slower systems.
+            Thread.sleep(500);
             server.acceptAndHandshake(toOneBasedMap());
             server.startReadLoop();
         } catch (Exception e) {
@@ -118,6 +145,11 @@ public class RoboDebuggerProcess extends XDebugProcess {
     // ── XDebugProcess ─────────────────────────────────────────────────────────
 
     @Override
+    protected @Nullable ProcessHandler doGetProcessHandler() {
+        return processHandler;
+    }
+
+    @Override
     public @NotNull XDebuggerEditorsProvider getEditorsProvider() {
         return new RobotDebuggerEditorsProvider();
     }
@@ -152,6 +184,9 @@ public class RoboDebuggerProcess extends XDebugProcess {
     public void stop() {
         server.sendStop();
         server.close();
+        if (!processHandler.isProcessTerminated()) {
+            processHandler.destroyProcess();
+        }
     }
 
     // ── suspend context / stack frame ─────────────────────────────────────────
