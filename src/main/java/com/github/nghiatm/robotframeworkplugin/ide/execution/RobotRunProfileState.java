@@ -81,7 +81,9 @@ public class RobotRunProfileState extends CommandLineState implements ProcessLis
         List<String> cmd = new ArrayList<>();
         cmd.add(pythonExe);
         cmd.add("-m");
-        cmd.add("robot.run");
+        String module = (config.scriptModule != null && !config.scriptModule.isEmpty())
+                ? config.scriptModule : "robot.run";
+        cmd.add(module);
 
         if (debugPort > 0) {
             // Inject the bundled listener for debug mode
@@ -145,12 +147,14 @@ public class RobotRunProfileState extends CommandLineState implements ProcessLis
             }
         }
 
-        // suite path (must be last)
+        // suite path(s) — must be last; newline-delimited for multiple paths
         String suitePath = config.suitePath;
         if (StringUtils.isBlank(suitePath)) {
             throw new CantRunException("No test suite path configured. Please edit the run configuration.");
         }
-        cmd.add(suitePath);
+        for (String path : suitePath.split("\n")) {
+            if (StringUtils.isNotBlank(path)) cmd.add(path.trim());
+        }
 
         GeneralCommandLine commandLine = new GeneralCommandLine(cmd);
         // use project base dir as working dir so relative paths work

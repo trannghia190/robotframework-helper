@@ -32,6 +32,8 @@ public class RobotRunConfiguration extends LocatableConfigurationBase<Configurat
     public String testName = "";
     /** Additional robot CLI arguments, appended verbatim to the command. */
     public String additionalArgs = "";
+    /** Python module to run (default: robot.run; can be overridden to pabot.pabot etc.). */
+    public String scriptModule = "robot.run";
 
     protected RobotRunConfiguration(@NotNull Project project, @NotNull ConfigurationFactory factory) {
         super(project, factory, "Robot Framework");
@@ -58,6 +60,7 @@ public class RobotRunConfiguration extends LocatableConfigurationBase<Configurat
         suitePath = element.getAttributeValue("suitePath", "");
         testName = element.getAttributeValue("testName", "");
         additionalArgs = element.getAttributeValue("additionalArgs", "");
+        scriptModule = element.getAttributeValue("scriptModule", "robot.run");
     }
 
     @Override
@@ -66,5 +69,6 @@ public class RobotRunConfiguration extends LocatableConfigurationBase<Configurat
         element.setAttribute("suitePath", suitePath != null ? suitePath : "");
         element.setAttribute("testName", testName != null ? testName : "");
         element.setAttribute("additionalArgs", additionalArgs != null ? additionalArgs : "");
+        element.setAttribute("scriptModule", scriptModule != null ? scriptModule : "robot.run");
     }
 }

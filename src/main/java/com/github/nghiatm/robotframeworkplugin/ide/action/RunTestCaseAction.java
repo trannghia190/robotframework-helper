@@ -1,11 +1,9 @@
 package com.github.nghiatm.robotframeworkplugin.ide.action;
 
-import com.github.nghiatm.robotframeworkplugin.ide.config.RobotOptionsProvider;
 import com.github.nghiatm.robotframeworkplugin.ide.execution.RobotConfigurationType;
 import com.github.nghiatm.robotframeworkplugin.ide.execution.RobotRunConfiguration;
 import com.github.nghiatm.robotframeworkplugin.psi.RobotFeatureFileType;
 import com.github.nghiatm.robotframeworkplugin.psi.element.KeywordDefinitionImpl;
-import com.github.nghiatm.robotframeworkplugin.psi.util.LogUtil;
 import com.intellij.execution.ExecutionException;
 import com.intellij.execution.Executor;
 import com.intellij.execution.ExecutorRegistry;
@@ -28,7 +26,6 @@ import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Arrays;
-import java.util.Map;
 import java.util.stream.Collectors;
 
 import static com.github.nghiatm.robotframeworkplugin.ide.action.PabotRunActionGroup.getDisplayName;
@@ -129,41 +126,57 @@ public class RunTestCaseAction extends AnAction {
         VirtualFile[] files = e.getData(PlatformDataKeys.VIRTUAL_FILE_ARRAY);
         PsiElement psiElement = getTargetElement(e);
         if (editor != null && psiElement != null) {
-            // Do something with the selected element
-            String scriptParams = getRunParameters(project, psiElement, editor);
-            String name = StringUtils.isEmpty(getTestCaseName(psiElement)) ? file.getNameWithoutExtension() : getTestCaseName(psiElement);
-            executeRunConfig(project, scriptParams, name);
-        }else if(file != null && file.isDirectory() || file.getFileType() instanceof  RobotFeatureFileType){
-            String scriptParams;
-            String name;
-            if(files!= null && files.length > 1){
-                scriptParams = getRunParameters(project, files);
-                name = Arrays.stream(files).map(f -> f.getNameWithoutExtension()).collect(Collectors.joining(" "));
-            }else{
-                scriptParams = getRunParameters(project, file);
-                name = file.getNameWithoutExtension();
+            String suitePath = psiElement.getContainingFile().getVirtualFile().getPath();
+            PsiElement parentElement = psiElement.getParent();
+            if (parentElement != null && parentElement.getText().trim().toLowerCase().startsWith("[tags]")) {
+                // Run by tag inclusion
+                String tagName = psiElement.getText();
+                RobotRunConfiguration runConfig = getOrCreateConfig(project, "Tag: " + tagName);
+                runConfig.suitePath = suitePath;
+                runConfig.testName = "";
+                runConfig.additionalArgs = "-i \"" + tagName + "\"";
+                executeConfig(project, runConfig);
+            } else {
+                String testName = getTestCaseName(psiElement);
+                String configName = StringUtils.isEmpty(testName)
+                        ? (file != null ? file.getNameWithoutExtension() : "")
+                        : testName;
+                executeRunConfig(project, suitePath, testName, configName);
             }
-            executeRunConfig(project, scriptParams, name);
+        } else if (file != null && (file.isDirectory() || file.getFileType() instanceof RobotFeatureFileType)) {
+            String suitePath;
+            String configName;
+            if (files != null && files.length > 1) {
+                suitePath = Arrays.stream(files).map(VirtualFile::getPath).collect(Collectors.joining("\n"));
+                configName = Arrays.stream(files).map(VirtualFile::getNameWithoutExtension).collect(Collectors.joining(" "));
+            } else {
+                suitePath = file.getPath();
+                configName = file.getNameWithoutExtension();
+            }
+            executeRunConfig(project, suitePath, "", configName);
         }
     }
 
-    protected void executeRunConfig(Project project, String scriptParams, String name, String scriptName) {
-        if (!scriptName.toLowerCase().startsWith("robot")){
-            name += " (" + scriptName.split("\\.")[0] + ")";
-        }
-        name = StringUtils.join("[", displayName, "]"," ", name);
+    protected void executeRunConfig(Project project, String suitePath, String testName, String configName, String scriptName) {
+        String displayedName = StringUtils.isBlank(displayName)
+                ? configName
+                : StringUtils.join("[", displayName, "] ", configName);
         RunManager runManager = RunManager.getInstance(project);
-        RunnerAndConfigurationSettings configurationSettings = runManager.findConfigurationByTypeAndName(RobotConfigurationType.getInstance().getId(), name);
-        RobotRunConfiguration runConfig = null;
-        if (configurationSettings == null){
-            LogUtil.debug("Create new config", "RunTestCaseAction", "executeRunConfig", project);
-            configurationSettings = runManager.createConfiguration(name, RobotConfigurationType.getInstance().getConfigurationFactories()[0]);
+        RunnerAndConfigurationSettings configurationSettings =
+                runManager.findConfigurationByTypeAndName(RobotConfigurationType.getInstance().getId(), displayedName);
+        RobotRunConfiguration runConfig;
+        if (configurationSettings == null) {
+            configurationSettings = runManager.createConfiguration(
+                    displayedName, RobotConfigurationType.getInstance().getConfigurationFactories()[0]);
             runConfig = (RobotRunConfiguration) configurationSettings.getConfiguration();
-        }else{
-            LogUtil.debug("Get exist runconfig", "RunTestCaseAction", "executeRunConfig", project);
+        } else {
             runConfig = (RobotRunConfiguration) configurationSettings.getConfiguration();
         }
-        runConfig.setName(name);
+        runConfig.setName(displayedName);
+        runConfig.suitePath = suitePath;
+        runConfig.testName = testName;
+        // Template-specific extra flags (params field from group actions)
+        runConfig.additionalArgs = StringUtils.isBlank(params) ? "" : params;
         runManager.addConfiguration(configurationSettings);
         runManager.setSelectedConfiguration(configurationSettings);
 
@@ -183,159 +196,46 @@ public class RunTestCaseAction extends AnAction {
                 throw new RuntimeException(e);
             }
         }
-
-//        RunnerAndConfigurationSettings configurationSettings = runManager.findConfigurationByTypeAndName(PythonConfigurationType.getInstance().getId(), name);
-//        PythonRunConfiguration runConfig = null;
-//        if (configurationSettings == null){
-//            LogUtil.debug("Create new config", "RunTestCaseAction", "executeRunConfig", project);
-//            configurationSettings = runManager.createConfiguration(name, PythonConfigurationType.getInstance().getConfigurationFactories()[0]);
-//            runConfig = (PythonRunConfiguration) configurationSettings.getConfiguration();
-//        }else{
-//            LogUtil.debug("Get exist runconfig", "RunTestCaseAction", "executeRunConfig", project);
-//            runConfig = (PythonRunConfiguration) configurationSettings.getConfiguration();
-//        }
-//        runConfig.setUseModuleSdk(false);
-//        runConfig.setModuleMode(true);
-//        runConfig.setScriptName(scriptName);
-//        runConfig.setWorkingDirectory(project.getBasePath());
-//        runConfig.setScriptParameters(scriptParams);
-//        Sdk sdk = ProjectRootManager.getInstance(project).getProjectSdk();
-//        if (sdk != null) {
-//            runConfig.setSdkHome(sdk.getHomePath());
-//        }
-//        runConfig.setName(name);
-//        runManager.addConfiguration(configurationSettings);
-//        runManager.setSelectedConfiguration(configurationSettings);
-//        try {
-//            // Get the runner and execute the configuration
-//            Executor executor = ExecutorRegistry.getInstance().getExecutorById(DefaultRunExecutor.EXECUTOR_ID);
-//            ProgramRunner runner = ProgramRunner.getRunner(executor.getId(), runConfig);
-//            // Build environment
-//            ExecutionEnvironmentBuilder environmentBuilder = ExecutionEnvironmentBuilder.create(executor, runConfig);
-//            ExecutionEnvironment environment = environmentBuilder.build(descriptor -> {
-//                ConsoleView consoleView = (ConsoleView) descriptor.getExecutionConsole();
-//                //JComponent consoleComponent = consoleView.getComponent();
-////                JComponent consoleComponent = (JComponent) consoleView.getComponent().getParent().getParent().getParent().getParent().getParent().getParent().getParent().getComponent(0);
-////                JComponent consoleComponent = (JComponent) consoleView.getComponent().getParent().getParent().getComponent(4);
-////                JComponent consoleComponent = (JComponent) consoleView.getComponent().getParent().getParent().getComponent(3);
-//                Component[] components = consoleView.getComponent().getParent().getParent().getComponents();
-//                for (Component component : components) {
-//                    if (component instanceof JPanel && ((JPanel) component).getComponentCount() > 0 && ((JPanel) component).getComponent(0) instanceof ActionToolbar){
-//                        JComponent consoleComponent = (JComponent) component;
-//                        DefaultActionGroup actionGroup = new DefaultActionGroup();
-//                        actionGroup.add(new ShowResultAction());
-//                        ActionToolbar actionToolbar = ActionManager.getInstance().createActionToolbar("MyToolbar", actionGroup, true);
-//                        consoleComponent.add(actionToolbar.getComponent(), BorderLayout.PAGE_START);
-//                        consoleComponent.revalidate();
-//                        consoleComponent.repaint();
-//                        break;
-//                    }
-//                }
-//
-////                ActionToolbar actionToolbar = ((ActionToolbar)((JComponent)consoleComponent).getComponent(0)); // get action toolbar
-//            });
-//
-//            //Execute
-//            runner.execute(environment);
-//        } catch (Exception ex) {
-//            ex.printStackTrace();
-//        }
     }
 
-    private void executeRunConfig(Project project, String scriptParams, String name) {
-        executeRunConfig(project, scriptParams, name, "robot.run");
+    private void executeRunConfig(Project project, String suitePath, String testName, String configName) {
+        executeRunConfig(project, suitePath, testName, configName, "robot.run");
     }
 
-    private String getRunParameters(Project project, VirtualFile file) {
-        String result = "";
-
-        result += getGeneralParams(project);
-        String sourcePath = file.getPath();
-
-        result += " -t \"" + "*" + "\" " + sourcePath;
-
-        return result;
+    /** Creates or finds a named RobotRunConfiguration and returns it (with displayName prefix applied). */
+    protected RobotRunConfiguration getOrCreateConfig(Project project, String configName) {
+        String displayedName = StringUtils.isBlank(displayName)
+                ? configName
+                : StringUtils.join("[", displayName, "] ", configName);
+        RunManager runManager = RunManager.getInstance(project);
+        RunnerAndConfigurationSettings settings =
+                runManager.findConfigurationByTypeAndName(RobotConfigurationType.getInstance().getId(), displayedName);
+        if (settings == null) {
+            settings = runManager.createConfiguration(
+                    displayedName, RobotConfigurationType.getInstance().getConfigurationFactories()[0]);
+        }
+        RobotRunConfiguration runConfig = (RobotRunConfiguration) settings.getConfiguration();
+        runConfig.setName(displayedName);
+        runManager.addConfiguration(settings);
+        runManager.setSelectedConfiguration(settings);
+        return runConfig;
     }
 
-    private String getRunParameters(Project project, VirtualFile[] files) {
-        String result = "";
-
-        result += getGeneralParams(project);
-        String sourcePath = Arrays.stream(files).map(file -> file.getPath()).collect(Collectors.joining(" "));
-
-        result += " -t \"" + "*" + "\" " + sourcePath;
-
-        return result;
-    }
-
-    private String getRunParameters(Project project, PsiElement psiElement, Editor editor) {
-        String result = "";
-
-
-        PsiElement parentElement = psiElement.getParent();
-        String sourcePath = psiElement.getContainingFile().getVirtualFile().getCanonicalPath();
-
-        if (parentElement != null) {
-
-            result += getGeneralParams(project);
-
-            if (parentElement.getText().trim().toLowerCase().startsWith("[tags]")) {
-                result += " -i \"" + psiElement.getText() + "\" " + sourcePath;
-            } else if (isTestCaseChildren(psiElement)) {
-                String testName = StringUtils.isEmpty(getTestCaseName(psiElement)) ? "*" : getTestCaseName(psiElement);
-                result += " -t \"" + testName + "\" " + sourcePath;
-            } else if (psiElement instanceof KeywordDefinitionImpl
-                    && ((KeywordDefinitionImpl) psiElement).getKeywordRef() != null
-                    && isTestCaseChildren(((KeywordDefinitionImpl) psiElement).getKeywordRef())
-            ) {
-                String testName = getTestCaseName(((KeywordDefinitionImpl) psiElement).getKeywordRef());
-                LogUtil.debug("test name: " + testName, null, null, project);
-                result += " -t \"" + testName + "\" " + sourcePath;
-            } else {
-                result += " -t \"" + "*" + "\" " + sourcePath;
+    /** Executes the currently selected run configuration (which must be set via runManager.setSelectedConfiguration). */
+    protected void executeConfig(Project project, RobotRunConfiguration runConfig) {
+        RunManager runManager = RunManager.getInstance(project);
+        RunnerAndConfigurationSettings settings = runManager.getSelectedConfiguration();
+        if (settings == null) return;
+        Executor executor = ExecutorRegistry.getInstance().getExecutorById(DefaultRunExecutor.EXECUTOR_ID);
+        ProgramRunner<?> runner = ProgramRunner.getRunner(executor.getId(), runConfig);
+        if (runner != null) {
+            try {
+                ExecutionEnvironmentBuilder builder = ExecutionEnvironmentBuilder.create(executor, settings);
+                runner.execute(builder.build());
+            } catch (ExecutionException ex) {
+                throw new RuntimeException(ex);
             }
         }
-
-        return result;
     }
 
-    @NotNull
-    protected String getGeneralParams(Project project) {
-        String result = " -C ansi";
-
-        //add output dir
-        String outputDir = RobotOptionsProvider.getInstance(project).getOutputDir();
-        if (StringUtils.isNotBlank(outputDir)) {
-            result += " --outputdir " + outputDir;
-        }
-
-        //add pythonPath
-        String[] pythonPaths = RobotOptionsProvider.getInstance(project).getPythonPath().split(";");
-        for(String pythonPath: pythonPaths){
-            if (StringUtils.isNotBlank(pythonPath)) {
-                result += " --pythonpath " + pythonPath;
-            }
-        }
-
-        //add parameters
-        if (StringUtils.isBlank(params)) {
-            //if not call from group action -> get first template to run
-            Map<String, String> templates = RobotOptionsProvider.getInstance().getExecParamsTemplate();
-            if (templates.size() >= 1) {
-                Map.Entry<String, String> entry = templates.entrySet().iterator().next();
-                String value = entry.getValue();
-                result += " " + value;
-            }
-        } else {
-            //use the chosen template to run
-            result += " " + params;
-        }
-
-        //add variables
-        Map<String, String> variables = RobotOptionsProvider.getInstance().getExecVariables();
-        for (Map.Entry<String, String> entry : variables.entrySet()) {
-            result += " --variable " + entry.getKey() + ":" + entry.getValue();
-        }
-        return result;
-    }
 }

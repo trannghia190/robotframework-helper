@@ -5,7 +5,6 @@ import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.actionSystem.LangDataKeys;
 import com.intellij.openapi.actionSystem.PlatformDataKeys;
 import com.intellij.openapi.editor.Editor;
-import com.intellij.openapi.project.Project;
 import com.intellij.psi.PsiElement;
 import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.NotNull;
@@ -42,26 +41,14 @@ public class RunBySelectTextAction extends RunTestCaseAction {
     public void actionPerformed(@NotNull AnActionEvent e) {
         Editor editor = e.getData(PlatformDataKeys.EDITOR);
         PsiElement psiElement = getTargetElement(e);
-        if (editor != null) {
+        if (editor != null && psiElement != null) {
             String selectedText = editor.getSelectionModel().getSelectedText();
             if (selectedText != null && !selectedText.isEmpty()) {
-                // Do something with the selected text
-                String scriptParams = getRunParameters(e.getProject(), psiElement, selectedText);
-                String name = psiElement.getText();
-                executeRunConfig(e.getProject(), scriptParams, name, "robot.run");
+                String suitePath = psiElement.getContainingFile().getVirtualFile().getPath();
+                String testName = "*" + selectedText + "*";
+                String configName = psiElement.getText();
+                executeRunConfig(e.getProject(), suitePath, testName, configName, "robot.run");
             }
         }
-    }
-
-    private String getRunParameters(Project project, PsiElement psiElement, String selectedText){
-        String result = "";
-        String sourcePath = psiElement.getContainingFile().getVirtualFile().getCanonicalPath();
-
-        result += getGeneralParams(project);
-        if (psiElement instanceof KeywordDefinitionImpl){
-            String testName = "*"+selectedText+"*";
-            result += " -t \"" + testName + "\" " + sourcePath;
-        }
-        return result;
     }
 }

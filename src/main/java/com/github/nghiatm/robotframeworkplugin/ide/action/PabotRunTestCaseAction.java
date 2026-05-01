@@ -117,28 +117,46 @@ public class PabotRunTestCaseAction extends RunTestCaseAction {
         VirtualFile file = e.getData(PlatformDataKeys.VIRTUAL_FILE);
         VirtualFile[] files = e.getData(PlatformDataKeys.VIRTUAL_FILE_ARRAY);
         PsiElement psiElement = getTargetElement(e);
+        String pabotArgs = buildPabotArgs(project);
         if (editor != null && psiElement != null) {
-            // Do something with the selected element
-            String scriptParams = getRunParameters(project, psiElement, editor);
-            String name = psiElement.getText();
-            executeRunConfig(project, scriptParams, name, "pabot.pabot");
-        } else if(file != null && file.isDirectory() || file.getFileType() instanceof  RobotFeatureFileType){
-            if(file.isDirectory()){
-                isTestLevelSplit = false;
-            }
-            String scriptParams;
+            String testName = getTestCaseName(psiElement);
+            String suitePath = psiElement.getContainingFile().getVirtualFile().getPath();
+            String name = StringUtils.isEmpty(testName) ? psiElement.getContainingFile().getName().replace(".robot", "") : testName;
+            com.github.nghiatm.robotframeworkplugin.ide.execution.RobotRunConfiguration runConfig = getOrCreateConfig(project, name);
+            runConfig.suitePath = suitePath;
+            runConfig.testName = testName;
+            runConfig.scriptModule = "pabot.pabot";
+            runConfig.additionalArgs = pabotArgs;
+            executeConfig(project, runConfig);
+        } else if (file != null && (file.isDirectory() || file.getFileType() instanceof RobotFeatureFileType)) {
+            if (file.isDirectory()) isTestLevelSplit = false;
+            String suitePath;
             String name;
-            if(files!= null && files.length > 1){
-                scriptParams = getRunParameters(project, files);
-                name = Arrays.stream(files).map(f -> f.getNameWithoutExtension()).collect(Collectors.joining(" "));
-            }else{
-                scriptParams = getRunParameters(project, file);
+            if (files != null && files.length > 1) {
+                suitePath = Arrays.stream(files).map(VirtualFile::getPath).collect(Collectors.joining("\n"));
+                name = Arrays.stream(files).map(VirtualFile::getNameWithoutExtension).collect(Collectors.joining(" "));
+            } else {
+                suitePath = file.getPath();
                 name = file.getNameWithoutExtension();
             }
-
-            executeRunConfig(project, scriptParams, name, "pabot.pabot");
+            com.github.nghiatm.robotframeworkplugin.ide.execution.RobotRunConfiguration runConfig = getOrCreateConfig(project, name);
+            runConfig.suitePath = suitePath;
+            runConfig.testName = "";
+            runConfig.scriptModule = "pabot.pabot";
+            runConfig.additionalArgs = pabotArgs;
+            executeConfig(project, runConfig);
         }
+    }
 
+    /** Builds pabot-specific flags (--processes, --testlevelsplit, etc.) for additionalArgs. */
+    private String buildPabotArgs(Project project) {
+        String result = "--processes " + numberOfProcesses;
+        if (isTestLevelSplit) result += " --testlevelsplit";
+        // Template params
+        if (StringUtils.isNotBlank(params)) {
+            result += " " + params;
+        }
+        return result;
     }
 
     private String getRunParameters(Project project, VirtualFile file) {
