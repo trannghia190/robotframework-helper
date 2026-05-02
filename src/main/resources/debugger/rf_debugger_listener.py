@@ -35,6 +35,8 @@ class rf_debugger_listener:
         self._pause_next = False
         self._step_depth = None     # keyword depth when STEP_OVER was issued
         self._depth = 0             # current keyword nesting depth
+        self._suite_depth = 0       # outermost suite depth (0 = not inside any suite yet)
+        self._stopped = False       # set by STOP command; disables future pauses
         self._lock = threading.Lock()
         self._resume_event = threading.Event()
         self._sock = None
@@ -138,6 +140,10 @@ class rf_debugger_listener:
                 self._pause_next = True
                 self._step_depth = None
             self._resume_event.set()
+        elif line == 'STOP':
+            # IDE requested abort — resume any pending pause and disable future ones.
+            self._stopped = True
+            self._resume_event.set()
         elif line == 'GET_VARS':
             self._send('VARS:' + self._cached_vars_json)
         elif line.startswith('SET_VAR:'):
@@ -155,9 +161,21 @@ class rf_debugger_listener:
 
     def start_suite(self, name, attrs):
         """Track the current source file from the suite so we can fall back to it."""
+        self._suite_depth += 1
         src = attrs.get('source') or ''
         if src:
             self._current_file = str(src)
+
+    def end_suite(self, name, attrs):
+        """When the outermost suite ends, all tests are done — signal the IDE immediately.
+
+        This fires *before* RF writes output.xml/report.html, so the debug session
+        can close right away without waiting for (potentially slow) report generation
+        or a Selenium browser teardown that may be hanging.
+        """
+        self._suite_depth -= 1
+        if self._suite_depth == 0:
+            self._send('ENDED')
 
     def start_test(self, name, attrs):
         """Track the source file from each test (same as suite for single-file suites)."""
@@ -261,6 +279,8 @@ class rf_debugger_listener:
     # ── pause logic ───────────────────────────────────────────────────────────
 
     def _maybe_pause(self, source, lineno):
+        if self._stopped:
+            return
         key = self._norm(source + ':' + str(lineno))
         with self._lock:
             bp_hit = key in self._breakpoints

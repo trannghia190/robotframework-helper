@@ -53,6 +53,13 @@ public class RoboDebuggerProcess extends XDebugProcess {
     /** breakpointsByFile: file path → set of 0-based line numbers (IntelliJ convention) */
     private final Map<String, Set<Integer>> breakpointsByFile = new ConcurrentHashMap<>();
 
+    /**
+     * Set when ENDED is received from the listener's end_suite callback, meaning all
+     * tests completed naturally.  When true, stop() does NOT kill the RF process — it
+     * lets RF finish writing reports and exit on its own.
+     */
+    private volatile boolean rfTestsDone = false;
+
     public RoboDebuggerProcess(@NotNull XDebugSession session,
                                 @NotNull RobotDebugServer server,
                                 @NotNull ProcessHandler processHandler) {
@@ -61,19 +68,13 @@ public class RoboDebuggerProcess extends XDebugProcess {
         this.processHandler = processHandler;
         this.breakpointHandler = new RobotLineBreakpointHandler(this);
 
-        // Register the OS process with the session so IntelliJ tracks termination
-        // and routes stdout/stderr to the debug console.
-        // (setProcessHandler doesn't exist; doGetProcessHandler is overridden below)
-
         server.setOnStopped(this::handleStopped);
         server.setOnEnded(() -> {
-            // Called from the background read-loop thread when ENDED arrives or socket closes.
-            // Kill the RF process directly — this fires processTerminated which auto-stops
-            // the session via IntelliJ's own XDebugSessionImpl listener.
-            if (!processHandler.isProcessTerminated()) {
-                processHandler.destroyProcess();
-            }
-            // Belt-and-suspenders: also stop the session explicitly on the EDT.
+            // All tests finished (ENDED from end_suite) or socket was closed.
+            // Mark that RF exited naturally so stop() won't forcefully kill it.
+            rfTestsDone = true;
+            // Stop the debug session UI on the EDT.  RF continues running to write
+            // reports and will exit on its own (processTerminated cleans up).
             ApplicationManager.getApplication().invokeLater(() -> {
                 if (!getSession().isStopped()) getSession().stop();
             });
@@ -247,7 +248,10 @@ public class RoboDebuggerProcess extends XDebugProcess {
     public void stop() {
         server.sendStop();
         server.close();
-        if (!processHandler.isProcessTerminated()) {
+        // Only forcefully kill the RF process if it hasn't already finished all tests.
+        // When rfTestsDone=true, RF is writing reports / doing post-processing and will
+        // exit on its own; killing it here would produce incomplete reports.
+        if (!rfTestsDone && !processHandler.isProcessTerminated()) {
             processHandler.destroyProcess();
         }
     }
