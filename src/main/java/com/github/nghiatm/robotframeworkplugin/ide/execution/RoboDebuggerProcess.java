@@ -20,9 +20,11 @@ import com.intellij.xdebugger.XSourcePosition;
 import com.intellij.xdebugger.breakpoints.XBreakpointHandler;
 import com.intellij.xdebugger.breakpoints.XLineBreakpoint;
 import com.intellij.xdebugger.evaluation.XDebuggerEditorsProvider;
+import com.intellij.xdebugger.frame.XCompositeNode;
 import com.intellij.xdebugger.frame.XExecutionStack;
 import com.intellij.xdebugger.frame.XStackFrame;
 import com.intellij.xdebugger.frame.XSuspendContext;
+import com.intellij.xdebugger.frame.XValueChildrenList;
 import com.intellij.xdebugger.XDebuggerUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -32,7 +34,9 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 
 /**
  * XDebugProcess that communicates with the bundled rf_debugger_listener.py
@@ -170,7 +174,7 @@ public class RoboDebuggerProcess extends XDebugProcess {
         final int line0 = lineNo1Based - 1; // convert to 0-based
 
         ApplicationManager.getApplication().invokeLater(() ->
-                getSession().positionReached(new RobotSuspendContext(finalVf, line0, filePath)));
+                getSession().positionReached(new RobotSuspendContext(finalVf, line0, filePath, server)));
     }
 
     // ── XDebugProcess ─────────────────────────────────────────────────────────
@@ -242,8 +246,9 @@ public class RoboDebuggerProcess extends XDebugProcess {
     private static class RobotSuspendContext extends XSuspendContext {
         private final RobotExecutionStack stack;
 
-        RobotSuspendContext(@Nullable VirtualFile vf, int line0, @NotNull String rawPath) {
-            this.stack = new RobotExecutionStack(vf, line0, rawPath);
+        RobotSuspendContext(@Nullable VirtualFile vf, int line0, @NotNull String rawPath,
+                            @NotNull RobotDebugServer server) {
+            this.stack = new RobotExecutionStack(vf, line0, rawPath, server);
         }
 
         @Override
@@ -260,9 +265,10 @@ public class RoboDebuggerProcess extends XDebugProcess {
     private static class RobotExecutionStack extends XExecutionStack {
         private final RobotStackFrame topFrame;
 
-        RobotExecutionStack(@Nullable VirtualFile vf, int line0, @NotNull String rawPath) {
+        RobotExecutionStack(@Nullable VirtualFile vf, int line0, @NotNull String rawPath,
+                            @NotNull RobotDebugServer server) {
             super("Robot Framework");
-            this.topFrame = new RobotStackFrame(vf, line0, rawPath);
+            this.topFrame = new RobotStackFrame(vf, line0, rawPath, server);
         }
 
         @Override
@@ -283,17 +289,38 @@ public class RoboDebuggerProcess extends XDebugProcess {
         @Nullable private final VirtualFile vf;
         private final int line0;
         @NotNull private final String rawPath;
+        @NotNull private final RobotDebugServer server;
 
-        RobotStackFrame(@Nullable VirtualFile vf, int line0, @NotNull String rawPath) {
-            this.vf = vf;
-            this.line0 = line0;
+        RobotStackFrame(@Nullable VirtualFile vf, int line0, @NotNull String rawPath,
+                        @NotNull RobotDebugServer server) {
+            this.vf      = vf;
+            this.line0   = line0;
             this.rawPath = rawPath;
+            this.server  = server;
         }
 
         @Override
         public @Nullable XSourcePosition getSourcePosition() {
             if (vf == null) return null;
             return XDebuggerUtil.getInstance().createPosition(vf, line0);
+        }
+
+        /** Populate the Variables panel by requesting current RF variables. */
+        @Override
+        public void computeChildren(@NotNull XCompositeNode node) {
+            CompletableFuture<List<RobotVariable>> future = server.requestVars();
+            future.orTimeout(5, TimeUnit.SECONDS)
+                    .thenAccept(vars -> {
+                        XValueChildrenList list = new XValueChildrenList();
+                        for (RobotVariable v : vars) {
+                            list.add(v.name, new RobotXValue(v, server));
+                        }
+                        node.addChildren(list, true);
+                    })
+                    .exceptionally(ex -> {
+                        node.addChildren(new XValueChildrenList(), true);
+                        return null;
+                    });
         }
 
         @Override

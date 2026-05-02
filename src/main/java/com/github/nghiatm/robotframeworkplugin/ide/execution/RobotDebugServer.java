@@ -1,5 +1,7 @@
 package com.github.nghiatm.robotframeworkplugin.ide.execution;
 
+import com.google.gson.Gson;
+import com.google.gson.reflect.TypeToken;
 import com.intellij.openapi.diagnostic.Logger;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -8,13 +10,18 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.PrintWriter;
+import java.lang.reflect.Type;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArraySet;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiConsumer;
 
 /**
@@ -28,6 +35,8 @@ import java.util.function.BiConsumer;
 public class RobotDebugServer {
 
     private static final Logger LOG = Logger.getInstance(RobotDebugServer.class);
+    private static final Gson GSON = new Gson();
+    private static final Type VAR_LIST_TYPE = new TypeToken<List<RobotVariable>>(){}.getType();
 
     private final ServerSocket serverSocket;
     private Socket clientSocket;
@@ -40,6 +49,9 @@ public class RobotDebugServer {
     private Runnable onEnded;
 
     private final Set<String> pendingBreakpoints = new CopyOnWriteArraySet<>();
+    /** Pending GET_VARS request; completed when VARS: arrives. */
+    private final AtomicReference<CompletableFuture<List<RobotVariable>>> pendingVarsRequest =
+            new AtomicReference<>();
 
     public RobotDebugServer() throws IOException {
         // Explicitly bind to IPv4 loopback so the Python listener's connect()
@@ -127,6 +139,17 @@ public class RobotDebugServer {
             }
         } else if (line.equals("ENDED")) {
             if (onEnded != null) onEnded.run();
+        } else if (line.startsWith("VARS:")) {
+            String json = line.substring("VARS:".length());
+            CompletableFuture<List<RobotVariable>> future = pendingVarsRequest.getAndSet(null);
+            if (future != null) {
+                try {
+                    List<RobotVariable> vars = GSON.fromJson(json, VAR_LIST_TYPE);
+                    future.complete(vars != null ? vars : new ArrayList<>());
+                } catch (Exception e) {
+                    future.complete(new ArrayList<>());
+                }
+            }
         }
     }
 
@@ -136,6 +159,22 @@ public class RobotDebugServer {
     public void sendStepOver()  { send("STEP_OVER"); }
     public void sendStepInto()  { send("STEP_INTO"); }
     public void sendStop()      { send("STOP"); }
+
+    /**
+     * Requests the current RF variables from the listener.
+     * Returns a future that is completed when VARS: response arrives.
+     */
+    public CompletableFuture<List<RobotVariable>> requestVars() {
+        CompletableFuture<List<RobotVariable>> future = new CompletableFuture<>();
+        pendingVarsRequest.set(future);
+        send("GET_VARS");
+        return future;
+    }
+
+    /** Sends a SET_VAR command with a pre-serialised JSON payload. */
+    public void sendSetVar(@NotNull String jsonPayload) {
+        send("SET_VAR:" + jsonPayload);
+    }
 
     public void addBreakpoint(@NotNull String file, int line) {
         String key = file + ":" + line;
@@ -156,6 +195,9 @@ public class RobotDebugServer {
     }
 
     public void close() {
+        // Unblock any pending variable request
+        CompletableFuture<List<RobotVariable>> pending = pendingVarsRequest.getAndSet(null);
+        if (pending != null) pending.complete(new ArrayList<>());
         try { if (out != null) out.close(); } catch (Exception ignored) {}
         try { if (in  != null) in.close();  } catch (Exception ignored) {}
         try { if (clientSocket  != null) clientSocket.close();  } catch (Exception ignored) {}

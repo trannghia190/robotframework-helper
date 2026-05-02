@@ -18,6 +18,8 @@ Protocol (line-delimited UTF-8 over TCP):
     ENDED                      run finished
 """
 import os
+import json
+import re
 import socket
 import sys
 import threading
@@ -130,7 +132,15 @@ class rf_debugger_listener:
                 self._pause_next = True
                 self._step_depth = None
             self._resume_event.set()
-        elif line == 'STOP':
+        elif line == 'GET_VARS':
+            self._send('VARS:' + self._get_vars_json())
+        elif line.startswith('SET_VAR:'):
+            rest = line[len('SET_VAR:'):]
+            try:
+                data = json.loads(rest)
+                self._set_variable(data.get('name', ''), data.get('value', ''))
+            except Exception as e:
+                print(f'[RF-DBG] SET_VAR parse error: {e}', file=sys.stderr, flush=True)
             self._resume_event.set()
             sys.exit(0)
 
@@ -192,6 +202,55 @@ class rf_debugger_listener:
             self._sock.close()
         except Exception:
             pass
+
+    # ── variable inspection / modification ───────────────────────────────────
+
+    def _get_vars_json(self):
+        try:
+            from robot.libraries.BuiltIn import BuiltIn
+            variables = BuiltIn().get_variables()
+            result = []
+            for name, value in sorted(variables.items()):
+                if self._is_builtin_var(name):
+                    continue
+                if isinstance(value, (list, tuple)):
+                    str_val = '[' + ', '.join(repr(v) for v in list(value)[:30]) + ']'
+                elif isinstance(value, dict):
+                    items = list(value.items())[:30]
+                    str_val = '{' + ', '.join(f'{repr(k)}: {repr(v)}' for k, v in items) + '}'
+                else:
+                    str_val = str(value)
+                result.append({'name': name, 'value': str_val, 'type': type(value).__name__})
+            return json.dumps(result)
+        except Exception as e:
+            print(f'[RF-DBG] get_vars error: {e}', file=sys.stderr, flush=True)
+            return '[]'
+
+    def _set_variable(self, name, value_str):
+        try:
+            from robot.libraries.BuiltIn import BuiltIn
+            # Attempt numeric conversion so ${i} stays an int, not a string
+            try:
+                value = int(value_str)
+            except ValueError:
+                try:
+                    value = float(value_str)
+                except ValueError:
+                    value = value_str
+            BuiltIn().set_test_variable(name, value)
+            print(f'[RF-DBG] SET {name} = {value!r}', file=sys.stderr, flush=True)
+        except Exception as e:
+            print(f'[RF-DBG] set_var error {name}={value_str}: {e}', file=sys.stderr, flush=True)
+
+    @staticmethod
+    def _is_builtin_var(name):
+        """Return True for RF automatic variables (ALL_CAPS names like ${TEST NAME})."""
+        m = re.match(r'^[\$@&]\{(.+)\}$', name)
+        if not m:
+            return True
+        inner = m.group(1)
+        # Built-ins are all-uppercase or well-known singleton names
+        return inner == inner.upper() or inner in ('True', 'False', 'None')
 
     # ── pause logic ───────────────────────────────────────────────────────────
 
