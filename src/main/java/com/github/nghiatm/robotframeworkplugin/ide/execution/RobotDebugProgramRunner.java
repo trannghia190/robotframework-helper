@@ -57,10 +57,10 @@ public class RobotDebugProgramRunner extends AsyncProgramRunner<RunnerSettings> 
 
         // Start the robot process now (the server socket is already bound at OS level,
         // so the listener can connect even before Java calls accept()).
+        // startNotify() is intentionally NOT called here — it is called inside
+        // RoboDebuggerProcess.createConsole() AFTER the console is attached to the
+        // process handler, so no stdout output events are lost.
         ProcessHandler processHandler = robotState.startProcess();
-        // Must call startNotify() so the OS pipe buffers are drained (otherwise robot
-        // will block when stdout fills up and the listener will never run).
-        processHandler.startNotify();
 
         XDebugSession session = XDebuggerManager.getInstance(environment.getProject())
                 .startSession(environment, new XDebugProcessStarter() {

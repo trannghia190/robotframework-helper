@@ -2,9 +2,12 @@ package com.github.nghiatm.robotframeworkplugin.ide.execution;
 
 import com.github.nghiatm.robotframeworkplugin.ide.execution.breakpoint.RobotLineBreakpointHandler;
 import com.github.nghiatm.robotframeworkplugin.ide.execution.breakpoint.RobotLineBreakpointProperties;
+import com.intellij.execution.filters.TextConsoleBuilderFactory;
 import com.intellij.execution.process.ProcessAdapter;
 import com.intellij.execution.process.ProcessEvent;
 import com.intellij.execution.process.ProcessHandler;
+import com.intellij.execution.ui.ConsoleView;
+import com.intellij.execution.ui.ExecutionConsole;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.vfs.LocalFileSystem;
@@ -156,6 +159,23 @@ public class RoboDebuggerProcess extends XDebugProcess {
     @Override
     protected @Nullable ProcessHandler doGetProcessHandler() {
         return processHandler;
+    }
+
+    /**
+     * Creates the output console and attaches it to the process handler so that
+     * robot's stdout/stderr appear in the debug console.
+     * Also calls startNotify() here — at this point the console is attached so
+     * no output will be lost (robot is still blocked waiting for READY).
+     */
+    @Override
+    public @NotNull ExecutionConsole createConsole() {
+        ConsoleView console = TextConsoleBuilderFactory.getInstance()
+                .createBuilder(getSession().getProject())
+                .getConsole();
+        console.attachToProcess(processHandler);
+        // Drain stdout pipe so robot doesn't block; idempotent if already called.
+        processHandler.startNotify();
+        return console;
     }
 
     @Override

@@ -125,7 +125,10 @@ class RFDebugListener:
 
     def start_keyword(self, name, attrs):
         self._depth += 1
+        # In RF 4+, 'source' is a pathlib.Path object — always convert to str.
         source = attrs.get('source') or ''
+        if source:
+            source = str(source)
         lineno = attrs.get('lineno') or 0
         if source and lineno:
             self._maybe_pause(source, int(lineno))
@@ -159,4 +162,4 @@ class RFDebugListener:
 
     @staticmethod
     def _norm(path):
-        return path.replace('\\', '/').lower()
+        return str(path).replace('\\', '/').lower()
