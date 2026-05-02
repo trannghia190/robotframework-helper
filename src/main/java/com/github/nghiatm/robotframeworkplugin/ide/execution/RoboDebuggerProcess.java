@@ -150,10 +150,14 @@ public class RoboDebuggerProcess extends XDebugProcess {
     // ── stopped event ─────────────────────────────────────────────────────────
 
     private void handleStopped(@NotNull String filePath, int lineNo1Based) {
+        LOG.warn("handleStopped: filePath=" + filePath + " line=" + lineNo1Based);
         VirtualFile vf = LocalFileSystem.getInstance().findFileByPath(filePath);
         if (vf == null) {
             // Try case-insensitive lookup on some systems
             vf = LocalFileSystem.getInstance().refreshAndFindFileByPath(filePath);
+        }
+        if (vf == null) {
+            LOG.warn("handleStopped: VirtualFile not found for path: " + filePath);
         }
         final VirtualFile finalVf = vf;
         final int line0 = lineNo1Based - 1; // convert to 0-based
