@@ -182,13 +182,6 @@ class rf_debugger_listener:
         else:
             source = kw_source
 
-        # Always log first 5 keyword events so we can see source/lineno values
-        count = getattr(self, '_debug_kw_count', 0)
-        if count < 5:
-            self._debug_kw_count = count + 1
-            print(f'[RF-DBG] kw[{count}] name={name!r} raw_src={kw_source!r} '
-                  f'ln={lineno} used_src={source!r}', file=sys.stderr, flush=True)
-
         if source and lineno:
             self._maybe_pause(source, int(lineno))
 
@@ -271,12 +264,6 @@ class rf_debugger_listener:
             step_hit = (self._pause_next or
                         (self._step_depth is not None and self._depth <= self._step_depth))
             if not bp_hit and not step_hit:
-                # Log first few misses when breakpoints are registered
-                miss_count = getattr(self, '_miss_count', 0)
-                if self._breakpoints and miss_count < 3:
-                    self._miss_count = miss_count + 1
-                    print(f'[RF-DBG] MISS key={key!r} vs bps={sorted(self._breakpoints)}',
-                          file=sys.stderr, flush=True)
                 return
             self._pause_next = False
             self._step_depth = None
