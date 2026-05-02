@@ -68,6 +68,12 @@ public class RoboDebuggerProcess extends XDebugProcess {
         server.setOnStopped(this::handleStopped);
         server.setOnEnded(() ->
                 ApplicationManager.getApplication().invokeLater(() -> {
+                    // Kill the RF process if still alive, then stop the session.
+                    // This ensures processTerminated fires even if startNotify()
+                    // wasn't called yet (race between createConsole and onEnded).
+                    if (!processHandler.isProcessTerminated()) {
+                        processHandler.destroyProcess();
+                    }
                     if (!getSession().isStopped()) getSession().stop();
                 }));
 
@@ -95,6 +101,9 @@ public class RoboDebuggerProcess extends XDebugProcess {
             // connection is established do we pause to let IntelliJ finish
             // registering breakpoints before sending READY.
             server.acceptAndHandshake(toOneBasedMap(), 300);
+            // Ensure the process output thread is running before RF starts producing output.
+            // createConsole() also calls startNotify() (idempotent), but may be delayed.
+            processHandler.startNotify();
             if (breakpointsByFile.isEmpty()) {
                 getSession().reportMessage(
                         "No Robot Framework breakpoints registered. " +
