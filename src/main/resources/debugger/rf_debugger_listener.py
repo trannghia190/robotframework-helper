@@ -36,7 +36,8 @@ class RFDebugListener:
         self._lock = threading.Lock()
         self._resume_event = threading.Event()
         self._sock = None
-        self._file = None
+        self._reader = None         # buffered text reader (socket → IDE)
+        self._writer = None         # buffered text writer (IDE ← listener)
         self._current_file = ''     # tracks current .robot file from suite/test events
 
         self._connect()
@@ -55,7 +56,11 @@ class RFDebugListener:
                 # Use explicit IPv4 loopback to avoid localhost→::1 mismatches.
                 sock.connect(('127.0.0.1', self._port))
                 self._sock = sock
-                self._file = self._sock.makefile('rw', encoding='utf-8', errors='replace')
+                # Use separate reader/writer file objects for thread-safety:
+                # _reader is used only in _wait_for_ready / _read_loop (background thread)
+                # _writer is used only in _send (RF main thread and reader thread for close)
+                self._reader = sock.makefile('r', encoding='utf-8', errors='replace')
+                self._writer = sock.makefile('w', encoding='utf-8', errors='replace')
                 return
             except OSError as e:
                 last_err = e
@@ -64,8 +69,8 @@ class RFDebugListener:
 
     def _send(self, msg):
         try:
-            self._file.write(msg + '\n')
-            self._file.flush()
+            self._writer.write(msg + '\n')
+            self._writer.flush()
         except Exception:
             pass
 
@@ -73,7 +78,7 @@ class RFDebugListener:
 
     def _wait_for_ready(self):
         try:
-            for raw in self._file:
+            for raw in self._reader:
                 line = raw.strip()
                 if not line:
                     continue
@@ -90,7 +95,7 @@ class RFDebugListener:
 
     def _read_loop(self):
         try:
-            for raw in self._file:
+            for raw in self._reader:
                 line = raw.strip()
                 if not line:
                     continue
@@ -174,6 +179,14 @@ class RFDebugListener:
 
     def close(self):
         self._send('ENDED')
+        try:
+            self._writer.close()
+        except Exception:
+            pass
+        try:
+            self._reader.close()
+        except Exception:
+            pass
         try:
             self._sock.close()
         except Exception:
