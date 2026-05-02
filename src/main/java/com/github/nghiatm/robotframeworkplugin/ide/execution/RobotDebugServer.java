@@ -21,6 +21,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArraySet;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiConsumer;
 
@@ -52,6 +53,8 @@ public class RobotDebugServer {
     /** Pending GET_VARS request; completed when VARS: arrives. */
     private final AtomicReference<CompletableFuture<List<RobotVariable>>> pendingVarsRequest =
             new AtomicReference<>();
+    /** Guards against firing onEnded twice (once for ENDED line, once when socket closes). */
+    private final AtomicBoolean endedFired = new AtomicBoolean(false);
 
     public RobotDebugServer() throws IOException {
         // Explicitly bind to IPv4 loopback so the Python listener's connect()
@@ -119,10 +122,19 @@ public class RobotDebugServer {
             } catch (IOException e) {
                 LOG.debug("Debug server read loop ended", e);
             }
-            if (onEnded != null) onEnded.run();
+            // Socket closed (either gracefully or by IOException). If ENDED was not
+            // already delivered as an explicit message, fire the handler now.
+            fireEnded();
         }, "rf-debug-server-reader");
         t.setDaemon(true);
         t.start();
+    }
+
+    private void fireEnded() {
+        if (endedFired.compareAndSet(false, true)) {
+            LOG.warn("Debug session ENDED received (or socket closed)");
+            if (onEnded != null) onEnded.run();
+        }
     }
 
     private void handleIncoming(@NotNull String line) {
@@ -138,7 +150,7 @@ public class RobotDebugServer {
                 } catch (NumberFormatException ignored) {}
             }
         } else if (line.equals("ENDED")) {
-            if (onEnded != null) onEnded.run();
+            fireEnded();
         } else if (line.startsWith("VARS:")) {
             String json = line.substring("VARS:".length());
             CompletableFuture<List<RobotVariable>> future = pendingVarsRequest.getAndSet(null);

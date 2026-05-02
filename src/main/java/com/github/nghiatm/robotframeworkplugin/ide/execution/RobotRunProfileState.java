@@ -8,6 +8,7 @@ import com.intellij.execution.ExecutionResult;
 import com.intellij.execution.Executor;
 import com.intellij.execution.configurations.CommandLineState;
 import com.intellij.execution.configurations.GeneralCommandLine;
+import com.intellij.util.io.BaseOutputReader;
 import com.intellij.execution.process.KillableColoredProcessHandler;
 import com.intellij.execution.process.ProcessEvent;
 import com.intellij.execution.process.ProcessHandler;
@@ -63,7 +64,15 @@ public class RobotRunProfileState extends CommandLineState implements ProcessLis
     @Override
     public ProcessHandler startProcess() throws ExecutionException {
         GeneralCommandLine commandLine = buildCommandLine();
-        KillableColoredProcessHandler handler = new KillableColoredProcessHandler(commandLine);
+        // Override readerOptions() to tell IntelliJ this is a mostly-silent process
+        // (it will be idle for long periods while paused at breakpoints). Without this
+        // IntelliJ logs a spurious warning about "no output for a long time".
+        KillableColoredProcessHandler handler = new KillableColoredProcessHandler(commandLine) {
+            @Override
+            protected @NotNull BaseOutputReader.Options readerOptions() {
+                return BaseOutputReader.Options.forMostlySilentProcess();
+            }
+        };
         handler.putUserData(DEBUG_PORT, debugPort > 0 ? debugPort : -1);
         ProcessTerminatedListener.attach(handler);
         handler.addProcessListener(this);
