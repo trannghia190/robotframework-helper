@@ -150,8 +150,6 @@ class rf_debugger_listener:
                 self._cached_vars_json = self._get_vars_json()
             except Exception as e:
                 print(f'[RF-DBG] SET_VAR parse error: {e}', file=sys.stderr, flush=True)
-            self._resume_event.set()
-            sys.exit(0)
 
     # ── listener callbacks ────────────────────────────────────────────────────
 
