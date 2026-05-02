@@ -210,8 +210,10 @@ class RFDebugListener:
                 return
             self._pause_next = False
             self._step_depth = None
+            # Clear the event INSIDE the lock to avoid a race where CONTINUE
+            # arrives between releasing the lock and clearing the event.
+            self._resume_event.clear()
 
-        self._resume_event.clear()
         print(f'[RF-DBG] PAUSING at {source}:{lineno}', file=sys.stderr, flush=True)
         self._send('STOPPED:' + source + ':' + str(lineno))
         self._resume_event.wait()
