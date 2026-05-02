@@ -189,7 +189,10 @@ class rf_debugger_listener:
         self._depth = max(0, self._depth - 1)
 
     def close(self):
-        self._send('ENDED')
+        try:
+            self._send('ENDED')
+        except Exception:
+            pass
         try:
             self._writer.close()
         except Exception:

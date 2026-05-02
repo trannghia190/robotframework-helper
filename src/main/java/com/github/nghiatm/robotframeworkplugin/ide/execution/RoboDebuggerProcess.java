@@ -66,20 +66,20 @@ public class RoboDebuggerProcess extends XDebugProcess {
         // (setProcessHandler doesn't exist; doGetProcessHandler is overridden below)
 
         server.setOnStopped(this::handleStopped);
-        server.setOnEnded(() ->
-                ApplicationManager.getApplication().invokeLater(() -> {
-                    // Kill the RF process if still alive, then stop the session.
-                    // This ensures processTerminated fires even if startNotify()
-                    // wasn't called yet (race between createConsole and onEnded).
-                    if (!processHandler.isProcessTerminated()) {
-                        processHandler.destroyProcess();
-                    }
-                    if (!getSession().isStopped()) getSession().stop();
-                }));
+        server.setOnEnded(() -> {
+            // Called from the background read-loop thread when ENDED arrives or socket closes.
+            // Kill the RF process directly — this fires processTerminated which auto-stops
+            // the session via IntelliJ's own XDebugSessionImpl listener.
+            if (!processHandler.isProcessTerminated()) {
+                processHandler.destroyProcess();
+            }
+            // Belt-and-suspenders: also stop the session explicitly on the EDT.
+            ApplicationManager.getApplication().invokeLater(() -> {
+                if (!getSession().isStopped()) getSession().stop();
+            });
+        });
 
         // When the OS process exits, stop the debug session.
-        // Do NOT close the server here — stop() handles that, and closing it here
-        // would race with runHandshake() causing a spurious SocketException.
         processHandler.addProcessListener(new ProcessAdapter() {
             @Override
             public void processTerminated(@NotNull ProcessEvent event) {
@@ -88,6 +88,11 @@ public class RoboDebuggerProcess extends XDebugProcess {
                 });
             }
         });
+
+        // Ensure the process output thread starts immediately so processTerminated
+        // fires when RF exits.  createConsole() also calls this (idempotent).
+        // Safe on EDT: RF is blocked in _wait_for_ready() until after the handshake.
+        processHandler.startNotify();
 
         // Start handshake in background. A short delay lets IntelliJ register
         // existing breakpoints via registerBreakpoint() before we send READY.
@@ -101,9 +106,6 @@ public class RoboDebuggerProcess extends XDebugProcess {
             // connection is established do we pause to let IntelliJ finish
             // registering breakpoints before sending READY.
             server.acceptAndHandshake(toOneBasedMap(), 300);
-            // Ensure the process output thread is running before RF starts producing output.
-            // createConsole() also calls startNotify() (idempotent), but may be delayed.
-            processHandler.startNotify();
             if (breakpointsByFile.isEmpty()) {
                 getSession().reportMessage(
                         "No Robot Framework breakpoints registered. " +
