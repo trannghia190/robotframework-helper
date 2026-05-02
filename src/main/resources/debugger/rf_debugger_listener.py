@@ -35,6 +35,7 @@ class RFDebugListener:
         self._resume_event = threading.Event()
         self._sock = None
         self._file = None
+        self._current_file = ''     # tracks current .robot file from suite/test events
 
         self._connect()
         self._wait_for_ready()
@@ -123,13 +124,47 @@ class RFDebugListener:
 
     # ── listener callbacks ────────────────────────────────────────────────────
 
+    def start_suite(self, name, attrs):
+        """Track the current source file from the suite so we can fall back to it."""
+        src = attrs.get('source') or ''
+        if src:
+            self._current_file = str(src)
+
+    def start_test(self, name, attrs):
+        """Track the source file from each test (same as suite for single-file suites)."""
+        src = attrs.get('source') or ''
+        if src:
+            self._current_file = str(src)
+
     def start_keyword(self, name, attrs):
         self._depth += 1
-        # In RF 4+, 'source' is a pathlib.Path object — always convert to str.
-        source = attrs.get('source') or ''
-        if source:
-            source = str(source)
+        # In RF 4+, 'source' is a pathlib.Path — always convert to str.
+        raw_source = attrs.get('source')
+        kw_source = str(raw_source) if raw_source else ''
         lineno = attrs.get('lineno') or 0
+
+        # Prefer the keyword-call source if it points to a .robot/.resource file;
+        # otherwise fall back to the current suite/test source tracked above.
+        if kw_source and (kw_source.endswith('.robot') or kw_source.endswith('.resource')):
+            source = kw_source
+        elif self._current_file and (
+                self._current_file.endswith('.robot') or self._current_file.endswith('.resource')):
+            source = self._current_file
+        else:
+            source = kw_source
+
+        # Debug: emit registered breakpoints once and first few keyword events
+        with self._lock:
+            bps_snapshot = frozenset(self._breakpoints)
+        if bps_snapshot and not getattr(self, '_debug_printed_bps', False):
+            print(f'[RF-DBG] Registered breakpoints: {sorted(bps_snapshot)}',
+                  file=sys.stderr, flush=True)
+            self._debug_printed_bps = True
+        if bps_snapshot and getattr(self, '_debug_kw_count', 0) < 5:
+            self._debug_kw_count = getattr(self, '_debug_kw_count', 0) + 1
+            print(f'[RF-DBG] kw={name!r} raw_src={kw_source!r} ln={lineno} '
+                  f'used_src={source!r}', file=sys.stderr, flush=True)
+
         if source and lineno:
             self._maybe_pause(source, int(lineno))
 

@@ -125,6 +125,7 @@ public class RoboDebuggerProcess extends XDebugProcess {
         if (pos == null) return;
         String path = pos.getFile().getPath();
         int line = pos.getLine(); // 0-based
+        LOG.warn("Registering breakpoint: " + path + ":" + (line + 1));
         breakpointsByFile.computeIfAbsent(path, k -> ConcurrentHashMap.newKeySet()).add(line);
         server.addBreakpoint(path, line + 1); // listener uses 1-based
     }
