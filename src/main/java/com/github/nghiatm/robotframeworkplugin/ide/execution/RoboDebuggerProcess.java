@@ -55,8 +55,8 @@ public class RoboDebuggerProcess extends XDebugProcess {
 
     /**
      * Set when ENDED is received from the listener's end_suite callback, meaning all
-     * tests completed naturally.  When true, stop() does NOT kill the RF process — it
-     * lets RF finish writing reports and exit on its own.
+     * tests completed naturally.  When true, stop() does NOT kill the RF process again
+     * (destroyProcess() was already called from onEnded; double-killing is harmless but noisy).
      */
     private volatile boolean rfTestsDone = false;
 
@@ -71,13 +71,14 @@ public class RoboDebuggerProcess extends XDebugProcess {
         server.setOnStopped(this::handleStopped);
         server.setOnEnded(() -> {
             // All tests finished (ENDED from end_suite) or socket was closed.
-            // Mark that RF exited naturally so stop() won't forcefully kill it.
+            // The correct IntelliJ pattern: destroy the process, which fires
+            // processTerminated, which calls getSession().stop() below.
+            // Calling getSession().stop() directly without the process dying
+            // does NOT fully close the debug session in the IDE.
             rfTestsDone = true;
-            // Stop the debug session UI on the EDT.  RF continues running to write
-            // reports and will exit on its own (processTerminated cleans up).
-            ApplicationManager.getApplication().invokeLater(() -> {
-                if (!getSession().isStopped()) getSession().stop();
-            });
+            if (!processHandler.isProcessTerminated()) {
+                processHandler.destroyProcess();
+            }
         });
 
         // When the OS process exits, stop the debug session.
@@ -248,9 +249,8 @@ public class RoboDebuggerProcess extends XDebugProcess {
     public void stop() {
         server.sendStop();
         server.close();
-        // Only forcefully kill the RF process if it hasn't already finished all tests.
-        // When rfTestsDone=true, RF is writing reports / doing post-processing and will
-        // exit on its own; killing it here would produce incomplete reports.
+        // destroyProcess() was already called from onEnded when tests finish naturally.
+        // Only call it here if the user clicked Stop before tests were done.
         if (!rfTestsDone && !processHandler.isProcessTerminated()) {
             processHandler.destroyProcess();
         }
