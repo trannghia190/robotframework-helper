@@ -17,9 +17,11 @@ Protocol (line-delimited UTF-8 over TCP):
     STOPPED:<file>:<line>      paused at a breakpoint or step
     ENDED                      run finished
 """
+import os
 import socket
 import sys
 import threading
+import time
 
 
 class RFDebugListener:
@@ -46,7 +48,6 @@ class RFDebugListener:
 
     def _connect(self):
         # Retry a few times in case the IDE server socket isn't ready yet.
-        import time
         last_err = None
         for attempt in range(20):  # retry for up to 2 seconds
             try:
@@ -96,6 +97,8 @@ class RFDebugListener:
                 self._apply_command(line)
         except Exception:
             pass
+        # If IDE disconnects, unblock any waiting breakpoint so RF can finish cleanly.
+        self._resume_event.set()
 
     def _apply_command(self, line):
         if line.startswith('BREAKPOINT:'):
@@ -196,13 +199,13 @@ class RFDebugListener:
             self._step_depth = None
 
         self._resume_event.clear()
+        print(f'[RF-DBG] PAUSING at {source}:{lineno}', file=sys.stderr, flush=True)
         self._send('STOPPED:' + source + ':' + str(lineno))
         self._resume_event.wait()
 
     @staticmethod
     def _norm(path_colon_line):
         """Normalize a 'path:line' string: resolve realpath, lowercase, forward slashes."""
-        import os
         s = str(path_colon_line).replace('\\', '/')
         # Split off the ':line' suffix — careful to skip 'C:' drive letters on Windows.
         last_colon = s.rfind(':')
