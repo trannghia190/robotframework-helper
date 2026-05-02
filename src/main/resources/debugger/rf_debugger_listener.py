@@ -41,6 +41,7 @@ class rf_debugger_listener:
         self._reader = None         # buffered text reader (socket → IDE)
         self._writer = None         # buffered text writer (IDE ← listener)
         self._current_file = ''     # tracks current .robot file from suite/test events
+        self._cached_vars_json = '[]'  # vars snapshot taken on RF main thread when paused
 
         print(f'[RF-DBG] Listener init, connecting to port {self._port}', file=sys.stderr, flush=True)
         self._connect()
@@ -102,10 +103,15 @@ class rf_debugger_listener:
                 line = raw.strip()
                 if not line:
                     continue
-                self._apply_command(line)
-        except Exception:
-            pass
-        # If IDE disconnects, unblock any waiting breakpoint so RF can finish cleanly.
+                # Catch per-command errors so the loop keeps running on any handler bug.
+                try:
+                    self._apply_command(line)
+                except Exception as e:
+                    print(f'[RF-DBG] _apply_command error ({line!r}): {e}',
+                          file=sys.stderr, flush=True)
+        except Exception as e:
+            print(f'[RF-DBG] _read_loop connection error: {e}', file=sys.stderr, flush=True)
+        # Only reach here on genuine socket close / IDE disconnect.
         self._resume_event.set()
 
     def _apply_command(self, line):
@@ -133,12 +139,15 @@ class rf_debugger_listener:
                 self._step_depth = None
             self._resume_event.set()
         elif line == 'GET_VARS':
-            self._send('VARS:' + self._get_vars_json())
+            self._send('VARS:' + self._cached_vars_json)
         elif line.startswith('SET_VAR:'):
             rest = line[len('SET_VAR:'):]
             try:
                 data = json.loads(rest)
                 self._set_variable(data.get('name', ''), data.get('value', ''))
+                # Refresh cache so next GET_VARS reflects the updated value.
+                # Safe: RF main thread is still paused in _resume_event.wait().
+                self._cached_vars_json = self._get_vars_json()
             except Exception as e:
                 print(f'[RF-DBG] SET_VAR parse error: {e}', file=sys.stderr, flush=True)
             self._resume_event.set()
@@ -229,7 +238,6 @@ class rf_debugger_listener:
     def _set_variable(self, name, value_str):
         try:
             from robot.libraries.BuiltIn import BuiltIn
-            # Attempt numeric conversion so ${i} stays an int, not a string
             try:
                 value = int(value_str)
             except ValueError:
@@ -237,7 +245,11 @@ class rf_debugger_listener:
                     value = float(value_str)
                 except ValueError:
                     value = value_str
-            BuiltIn().set_test_variable(name, value)
+            bi = BuiltIn()
+            try:
+                bi.set_local_variable(name, value)   # RF 4.0+: sets in innermost scope
+            except AttributeError:
+                bi.set_test_variable(name, value)    # fallback for older RF
             print(f'[RF-DBG] SET {name} = {value!r}', file=sys.stderr, flush=True)
         except Exception as e:
             print(f'[RF-DBG] set_var error {name}={value_str}: {e}', file=sys.stderr, flush=True)
@@ -275,6 +287,8 @@ class rf_debugger_listener:
             self._resume_event.clear()
 
         print(f'[RF-DBG] PAUSING at {source}:{lineno}', file=sys.stderr, flush=True)
+        # Snapshot variables NOW on the RF main thread — safe and immediate.
+        self._cached_vars_json = self._get_vars_json()
         self._send('STOPPED:' + source + ':' + str(lineno))
         self._resume_event.wait()
 
