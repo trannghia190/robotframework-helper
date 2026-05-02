@@ -18,6 +18,7 @@ public class RobotLineBreakpointType extends XLineBreakpointType<RobotLineBreakp
 
     @Override
     public boolean canPutAt(@NotNull VirtualFile file, int line, @NotNull Project project) {
-        return true;
+        String ext = file.getExtension();
+        return "robot".equalsIgnoreCase(ext) || "resource".equalsIgnoreCase(ext);
     }
 }
