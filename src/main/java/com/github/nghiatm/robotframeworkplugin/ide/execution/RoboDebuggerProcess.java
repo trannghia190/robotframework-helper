@@ -90,13 +90,10 @@ public class RoboDebuggerProcess extends XDebugProcess {
             }
         });
 
-        // Ensure the process output thread starts immediately so processTerminated
-        // fires when RF exits.  createConsole() also calls this (idempotent).
-        // Safe on EDT: RF is blocked in _wait_for_ready() until after the handshake.
-        processHandler.startNotify();
-
         // Start handshake in background. A short delay lets IntelliJ register
         // existing breakpoints via registerBreakpoint() before we send READY.
+        // NOTE: startNotify() is called by createConsole() — do NOT call it here;
+        // calling it twice causes a SEVERE "startNotify called already" log error.
         ApplicationManager.getApplication().executeOnPooledThread(this::runHandshake);
     }
 
@@ -208,7 +205,10 @@ public class RoboDebuggerProcess extends XDebugProcess {
                 .createBuilder(getSession().getProject())
                 .getConsole();
         console.attachToProcess(processHandler);
-        // Drain stdout pipe so robot doesn't block; idempotent if already called.
+        // Start the stdout/stderr reader thread so RF output appears in the console
+        // and processTerminated fires when the process exits.
+        // This is the ONLY call to startNotify() — do not call it in the constructor
+        // or anywhere else (a second call logs a SEVERE "startNotify called already").
         processHandler.startNotify();
         return console;
     }
