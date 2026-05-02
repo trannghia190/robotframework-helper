@@ -24,7 +24,7 @@ import threading
 import time
 
 
-class RFDebugListener:
+class rf_debugger_listener:
     ROBOT_LISTENER_API_VERSION = 2
 
     def __init__(self, port=6612):
@@ -40,6 +40,7 @@ class RFDebugListener:
         self._writer = None         # buffered text writer (IDE ← listener)
         self._current_file = ''     # tracks current .robot file from suite/test events
 
+        print(f'[RF-DBG] Listener init, connecting to port {self._port}', file=sys.stderr, flush=True)
         self._connect()
         self._wait_for_ready()
         self._reader_thread = threading.Thread(target=self._read_loop, daemon=True)
