@@ -124,6 +124,10 @@ public class RoboDebuggerProcess extends XDebugProcess {
         XSourcePosition pos = bp.getSourcePosition();
         if (pos == null) return;
         String path = pos.getFile().getPath();
+        // Use canonical path to resolve symlinks (e.g. macOS /tmp → /private/tmp)
+        try {
+            path = new java.io.File(path).getCanonicalPath();
+        } catch (Exception ignored) {}
         int line = pos.getLine(); // 0-based
         LOG.warn("Registering breakpoint: " + path + ":" + (line + 1));
         breakpointsByFile.computeIfAbsent(path, k -> ConcurrentHashMap.newKeySet()).add(line);
@@ -134,6 +138,9 @@ public class RoboDebuggerProcess extends XDebugProcess {
         XSourcePosition pos = bp.getSourcePosition();
         if (pos == null) return;
         String path = pos.getFile().getPath();
+        try {
+            path = new java.io.File(path).getCanonicalPath();
+        } catch (Exception ignored) {}
         int line = pos.getLine();
         Set<Integer> lines = breakpointsByFile.get(path);
         if (lines != null) lines.remove(line);

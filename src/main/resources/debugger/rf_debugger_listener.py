@@ -79,8 +79,11 @@ class RFDebugListener:
                 if line == 'READY':
                     break
                 self._apply_command(line)
-        except Exception:
-            pass
+        except Exception as e:
+            print(f'[RF-DBG] _wait_for_ready error: {e}', file=sys.stderr, flush=True)
+        # Always report how many breakpoints we received
+        print(f'[RF-DBG] Ready. Registered {len(self._breakpoints)} breakpoint(s): '
+              f'{sorted(self._breakpoints)}', file=sys.stderr, flush=True)
 
     # ── background command reader ─────────────────────────────────────────────
 
@@ -153,17 +156,12 @@ class RFDebugListener:
         else:
             source = kw_source
 
-        # Debug: emit registered breakpoints once and first few keyword events
-        with self._lock:
-            bps_snapshot = frozenset(self._breakpoints)
-        if bps_snapshot and not getattr(self, '_debug_printed_bps', False):
-            print(f'[RF-DBG] Registered breakpoints: {sorted(bps_snapshot)}',
-                  file=sys.stderr, flush=True)
-            self._debug_printed_bps = True
-        if bps_snapshot and getattr(self, '_debug_kw_count', 0) < 5:
-            self._debug_kw_count = getattr(self, '_debug_kw_count', 0) + 1
-            print(f'[RF-DBG] kw={name!r} raw_src={kw_source!r} ln={lineno} '
-                  f'used_src={source!r}', file=sys.stderr, flush=True)
+        # Always log first 5 keyword events so we can see source/lineno values
+        count = getattr(self, '_debug_kw_count', 0)
+        if count < 5:
+            self._debug_kw_count = count + 1
+            print(f'[RF-DBG] kw[{count}] name={name!r} raw_src={kw_source!r} '
+                  f'ln={lineno} used_src={source!r}', file=sys.stderr, flush=True)
 
         if source and lineno:
             self._maybe_pause(source, int(lineno))
@@ -187,6 +185,12 @@ class RFDebugListener:
             step_hit = (self._pause_next or
                         (self._step_depth is not None and self._depth <= self._step_depth))
             if not bp_hit and not step_hit:
+                # Log first few misses when breakpoints are registered
+                miss_count = getattr(self, '_miss_count', 0)
+                if self._breakpoints and miss_count < 3:
+                    self._miss_count = miss_count + 1
+                    print(f'[RF-DBG] MISS key={key!r} vs bps={sorted(self._breakpoints)}',
+                          file=sys.stderr, flush=True)
                 return
             self._pause_next = False
             self._step_depth = None
@@ -196,5 +200,19 @@ class RFDebugListener:
         self._resume_event.wait()
 
     @staticmethod
-    def _norm(path):
-        return str(path).replace('\\', '/').lower()
+    def _norm(path_colon_line):
+        """Normalize a 'path:line' string: resolve realpath, lowercase, forward slashes."""
+        import os
+        s = str(path_colon_line).replace('\\', '/')
+        # Split off the ':line' suffix — careful to skip 'C:' drive letters on Windows.
+        last_colon = s.rfind(':')
+        if last_colon > 1:  # > 1 avoids treating 'C:' as a suffix
+            file_part = s[:last_colon]
+            line_part = s[last_colon:]
+            try:
+                # realpath resolves symlinks (e.g. macOS /tmp → /private/tmp)
+                file_part = os.path.realpath(file_part)
+            except Exception:
+                pass
+            return (file_part.replace('\\', '/') + line_part).lower()
+        return s.lower()
