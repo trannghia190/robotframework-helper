@@ -91,6 +91,13 @@ public class RoboDebuggerProcess extends XDebugProcess {
             // connection is established do we pause to let IntelliJ finish
             // registering breakpoints before sending READY.
             server.acceptAndHandshake(toOneBasedMap(), 300);
+            if (breakpointsByFile.isEmpty()) {
+                getSession().reportMessage(
+                        "No Robot Framework breakpoints registered. " +
+                        "If you have breakpoints set in .robot files, try removing and re-adding them " +
+                        "(old breakpoints may be the wrong type and need to be recreated).",
+                        com.intellij.openapi.ui.MessageType.WARNING);
+            }
             server.startReadLoop();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
