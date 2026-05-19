@@ -1,3 +1,10 @@
+## [1.2.9]
+### Added
+- Support debug breakpoint in Robot file
+### Fixed
+- Fix issue #20 https://github.com/trannghia190/robotframework-helper/issues/20
+- Fix some deprecated API usage for compatibility with new version of IntelliJ IDEA
+
 ## [1.2.8.3]
 ### Fixed
 - Support ${CURDIR} in import path (https://github.com/trannghia190/robotframework-helper/issues/18)
