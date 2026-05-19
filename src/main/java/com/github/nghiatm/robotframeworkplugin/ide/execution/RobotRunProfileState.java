@@ -8,7 +8,7 @@ import com.intellij.execution.ExecutionResult;
 import com.intellij.execution.Executor;
 import com.intellij.execution.configurations.CommandLineState;
 import com.intellij.execution.configurations.GeneralCommandLine;
-import com.intellij.util.io.BaseOutputReader;
+import com.intellij.execution.filters.TextConsoleBuilderFactory;
 import com.intellij.execution.process.KillableColoredProcessHandler;
 import com.intellij.execution.process.ProcessEvent;
 import com.intellij.execution.process.ProcessHandler;
@@ -16,10 +16,8 @@ import com.intellij.execution.process.ProcessListener;
 import com.intellij.execution.process.ProcessTerminatedListener;
 import com.intellij.execution.runners.ExecutionEnvironment;
 import com.intellij.execution.runners.ProgramRunner;
-import com.intellij.execution.testframework.sm.SMTestRunnerConnectionUtil;
-import com.intellij.execution.testframework.sm.runner.SMRunnerConsolePropertiesProvider;
-import com.intellij.execution.testframework.sm.runner.SMTRunnerConsoleProperties;
-import com.intellij.execution.testframework.ui.BaseTestsOutputConsoleView;
+import com.intellij.execution.ui.ConsoleView;
+import com.intellij.util.io.BaseOutputReader;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.module.Module;
 import com.intellij.openapi.module.ModuleManager;
@@ -178,38 +176,16 @@ public class RobotRunProfileState extends CommandLineState implements ProcessLis
     @Override
     public ExecutionResult execute(Executor executor, ProgramRunner<?> runner) throws ExecutionException {
         ProcessHandler processHandler = startProcess();
-        Pair<BaseTestsOutputConsoleView, SMTRunnerConsoleProperties> pair =
-                createAndAttachConsoleInEDT(processHandler, executor);
-        DefaultExecutionResult result = new DefaultExecutionResult(
-                pair.first, processHandler, createActions(pair.first, processHandler));
-        result.setRestartActions(pair.second.createRerunFailedTestsAction(pair.first));
-        return result;
+        ConsoleView consoleView = createAndAttachConsole(processHandler);
+        return new DefaultExecutionResult(consoleView, processHandler, createActions(consoleView, processHandler));
     }
 
-    private Pair<BaseTestsOutputConsoleView, SMTRunnerConsoleProperties> createAndAttachConsoleInEDT(
-            ProcessHandler processHandler, Executor executor) throws ExecutionException {
-        Ref<Object> consoleRef = Ref.create();
-        Ref<Object> propertiesRef = Ref.create();
-        ApplicationManager.getApplication().invokeAndWait(() -> {
-            try {
-                SMRunnerConsolePropertiesProvider propertiesProvider = (SMRunnerConsolePropertiesProvider) config;
-                SMTRunnerConsoleProperties consoleProperties = propertiesProvider.createTestConsoleProperties(executor);
-                if (consoleProperties instanceof RobotRunnerConsoleProperties) {
-                    ((RobotRunnerConsoleProperties) consoleProperties).setState(this);
-                }
-                String splitterPropertyName = SMTestRunnerConnectionUtil.getSplitterPropertyName(TESTFRAMEWORK_NAME);
-                RobotRunnerConsoleView consoleView = new RobotRunnerConsoleView(consoleProperties, splitterPropertyName);
-                SMTestRunnerConnectionUtil.initConsoleView(consoleView, TESTFRAMEWORK_NAME);
-                consoleView.attachToProcess(processHandler);
-                consoleRef.set(consoleView);
-                propertiesRef.set(consoleProperties);
-            } catch (RuntimeException e) {
-                consoleRef.set(e);
-            }
-        });
-        if (consoleRef.get() instanceof ExecutionException) throw (ExecutionException) consoleRef.get();
-        if (consoleRef.get() instanceof RuntimeException) throw (RuntimeException) consoleRef.get();
-        return new Pair<>((BaseTestsOutputConsoleView) consoleRef.get(), (SMTRunnerConsoleProperties) propertiesRef.get());
+    private ConsoleView createAndAttachConsole(ProcessHandler processHandler) {
+        ConsoleView consoleView = TextConsoleBuilderFactory.getInstance()
+                .createBuilder(environment.getProject())
+                .getConsole();
+        consoleView.attachToProcess(processHandler);
+        return consoleView;
     }
 
     // ── SDK helper ────────────────────────────────────────────────────────────

@@ -224,13 +224,13 @@ public class PabotRunTestCaseAction extends RunTestCaseAction {
         result += " -C ansi";
 
         //add output dir
-        String outputDir = RobotOptionsProvider.getInstance(project).getOutputDir();
+        String outputDir = RobotOptionsProvider.getInstance().getOutputDir();
         if (StringUtils.isNotBlank(outputDir)) {
             result += " --outputdir " + outputDir;
         }
 
         //add pythonPath
-        String[] pythonPaths = RobotOptionsProvider.getInstance(project).getPythonPath().split(";");
+        String[] pythonPaths = RobotOptionsProvider.getInstance().getPythonPath().split(";");
         for(String pythonPath: pythonPaths){
             if (StringUtils.isNotBlank(pythonPath)) {
                 result += " --pythonpath " + pythonPath;
@@ -240,7 +240,7 @@ public class PabotRunTestCaseAction extends RunTestCaseAction {
         //add parameters
         if (StringUtils.isBlank(params)) {
             //if not call from group action -> get first template to run
-            Map<String, String> templates = RobotOptionsProvider.getInstance(project).getExecParamsTemplate();
+            Map<String, String> templates = RobotOptionsProvider.getInstance().getExecParamsTemplate();
             if (templates.size() >= 1) {
                 Map.Entry<String, String> entry = templates.entrySet().iterator().next();
                 String value = entry.getValue();
@@ -252,7 +252,7 @@ public class PabotRunTestCaseAction extends RunTestCaseAction {
         }
 
         //add variables
-        Map<String, String> variables = RobotOptionsProvider.getInstance(project).getExecVariables();
+        Map<String, String> variables = RobotOptionsProvider.getInstance().getExecVariables();
         for (Map.Entry<String, String> entry : variables.entrySet()) {
             result += " --variable " + entry.getKey() + ":" + entry.getValue();
         }

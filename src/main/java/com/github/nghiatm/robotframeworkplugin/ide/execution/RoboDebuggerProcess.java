@@ -3,6 +3,7 @@ package com.github.nghiatm.robotframeworkplugin.ide.execution;
 import com.github.nghiatm.robotframeworkplugin.ide.execution.breakpoint.RobotLineBreakpointHandler;
 import com.github.nghiatm.robotframeworkplugin.ide.execution.breakpoint.RobotLineBreakpointProperties;
 import com.intellij.execution.filters.TextConsoleBuilderFactory;
+import com.intellij.execution.process.KillableProcessHandler;
 import com.intellij.execution.process.ProcessAdapter;
 import com.intellij.execution.process.ProcessEvent;
 import com.intellij.execution.process.ProcessHandler;
@@ -71,14 +72,10 @@ public class RoboDebuggerProcess extends XDebugProcess {
         server.setOnStopped(this::handleStopped);
         server.setOnEnded(() -> {
             // All tests finished (ENDED from end_suite) or socket was closed.
-            // The correct IntelliJ pattern: destroy the process, which fires
-            // processTerminated, which calls getSession().stop() below.
-            // Calling getSession().stop() directly without the process dying
-            // does NOT fully close the debug session in the IDE.
+            // Ask the process to exit first; if it lingers, escalate to a force kill
+            // so IntelliJ receives processTerminated and fully closes the debug tab.
             rfTestsDone = true;
-            if (!processHandler.isProcessTerminated()) {
-                processHandler.destroyProcess();
-            }
+            terminateProcessAfterRunEnds();
         });
 
         // When the OS process exits, stop the debug session.
@@ -126,6 +123,32 @@ public class RoboDebuggerProcess extends XDebugProcess {
                 LOG.debug("Debug handshake interrupted because session stopped", e);
             }
         }
+    }
+
+    private void terminateProcessAfterRunEnds() {
+        if (processHandler.isProcessTerminated()) {
+            return;
+        }
+
+        processHandler.destroyProcess();
+        ApplicationManager.getApplication().executeOnPooledThread(() -> {
+            try {
+                Thread.sleep(500);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+
+            if (processHandler.isProcessTerminated()) {
+                return;
+            }
+
+            if (processHandler instanceof KillableProcessHandler) {
+                ((KillableProcessHandler) processHandler).killProcess();
+            } else {
+                processHandler.destroyProcess();
+            }
+        });
     }
 
     /** Converts internal 0-based line map to 1-based for the listener. */

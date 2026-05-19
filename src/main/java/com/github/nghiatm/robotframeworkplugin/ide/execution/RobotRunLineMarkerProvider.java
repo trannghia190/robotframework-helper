@@ -67,11 +67,11 @@ public class RobotRunLineMarkerProvider extends RunLineMarkerContributor {
 
     private AnAction[] getCustomActions(PsiElement element){
 
-        RobotOptionsProvider.getInstance(element.getProject()).setStateChangeListner(() -> {
+        RobotOptionsProvider.getInstance().setStateChangeListner(() -> {
             Project project = element.getProject();
             refreshAllLineMarkers(project);
         });
-        Map<String, String> templates = RobotOptionsProvider.getInstance(element.getProject()).getExecParamsTemplate();
+        Map<String, String> templates = RobotOptionsProvider.getInstance().getExecParamsTemplate();
         AnAction[] anActions = new AnAction[templates.size()];
         int index = 0;
         for(Map.Entry<String, String> entry: templates.entrySet()){

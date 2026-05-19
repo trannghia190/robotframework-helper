@@ -21,6 +21,11 @@ public class RobotRunConfigurationFactory extends ConfigurationFactory {
     }
 
     @Override
+    public @NotNull String getId() {
+        return "RobotRunConfigurationFactory";
+    }
+
+    @Override
     public Icon getIcon() {
         return RobotIcons.RUN_CONFIG;
     }

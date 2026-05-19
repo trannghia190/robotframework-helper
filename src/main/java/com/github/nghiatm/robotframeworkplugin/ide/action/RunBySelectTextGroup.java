@@ -2,6 +2,7 @@ package com.github.nghiatm.robotframeworkplugin.ide.action;
 
 import com.github.nghiatm.robotframeworkplugin.ide.config.RobotOptionsProvider;
 import com.github.nghiatm.robotframeworkplugin.psi.element.KeywordDefinitionImpl;
+import com.intellij.openapi.actionSystem.ActionUpdateThread;
 import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.actionSystem.DefaultActionGroup;
@@ -16,6 +17,11 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Map;
 
 public class RunBySelectTextGroup extends DefaultActionGroup {
+
+    @Override
+    public @NotNull ActionUpdateThread getActionUpdateThread() {
+        return ActionUpdateThread.EDT;
+    }
 
     @Override
     public AnAction @NotNull [] getChildren(@Nullable AnActionEvent e) {

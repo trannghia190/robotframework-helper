@@ -38,11 +38,11 @@ import java.util.regex.Pattern;
  */
 public class ResolverUtils {
 
+    private static final int MAX_KEYWORD_WALK_DEPTH = 100;
     private static final Pattern VARIABLE_BASENAME = Pattern.compile("([\\$\\@\\%\\&]\\{[a-zA-Z0-9 _]+)[^a-zA-Z0-9 _}].*");
     private static final Pattern IF_ELSE_PATTERN = Pattern.compile("IF|ELSE( IF)?");
     private static final Pattern VARIABLE_IS_NUMBER = Pattern.compile("\\$\\{[-+]?[0-9.]+\\b.*");
     private static final Pattern TRY_EXCEPT_PATTERN = Pattern.compile("TRY|EXCEPT|FINALLY");
-
 
     private ResolverUtils() {
     }
@@ -65,25 +65,24 @@ public class ResolverUtils {
             keywordText = "Exit For Loop";
         } else if (keywordText.equals("RETURN")) {
             keywordText = "Return From Keyword";
-        } else if (keywordText.equals("VAR")) { //still not exactly correct
+        } else if (keywordText.equals("VAR")) {
             keywordText = "Set Variable";
         }
-        if(keywordText.contains("=")){
-            //validate for not keyword name
+        if (keywordText.contains("=")) {
             return null;
         }
 
         RobotFile currentRobotFile = (RobotFile) file;
         PsiElement result = doResolveKeyword(currentRobotFile.getProject(), keywordText, Collections.singleton(currentRobotFile), true);
-        if (result == null){
+        if (result == null) {
             Set<RobotFile> robotFiles = new HashSet<>();
 
             String[] additionalPaths = RobotOptionsProvider.getInstance().getAdditionalResolveImport().split(";");
-            for(String path : additionalPaths){
+            for (String path : additionalPaths) {
                 robotFiles.addAll(getAllFilesInFolder(file.getProject(), path));
             }
             String[] pythonPaths = RobotOptionsProvider.getInstance().getPythonPath().split(";");
-            for(String pythonPath: pythonPaths){
+            for (String pythonPath : pythonPaths) {
                 if (StringUtils.isNotBlank(pythonPath)) {
                     robotFiles.addAll(getAllFilesInFolder(file.getProject(), pythonPath));
                 }
@@ -94,50 +93,48 @@ public class ResolverUtils {
         return result;
     }
 
-    private static PsiElement doResolveKeyword(Project project, String keywordText, Set<RobotFile> robotFiles, boolean isIncludeBuiltin){
+    private static PsiElement doResolveKeyword(Project project, String keywordText, Set<RobotFile> robotFiles, boolean isIncludeBuiltin) {
         Set<KeywordFile> importFiles = new HashSet<>();
         for (RobotFile robotFile : robotFiles) {
-            // Search in the current file
             @Nullable String finalKeywordText = keywordText;
             Optional<DefinedKeyword> match = robotFile.getDefinedKeyword(finalKeywordText);
-            if (match.isPresent()) return match.get().reference();
+            if (match.isPresent()) {
+                return match.get().reference();
+            }
 
-            // Include transitive imports based on the project options
-            boolean includeTransitive = RobotOptionsProvider.getInstance(project).allowTransitiveImports();
+            boolean includeTransitive = RobotOptionsProvider.getInstance().allowTransitiveImports();
             importFiles.addAll(robotFile.getImportedFiles(includeTransitive, isIncludeBuiltin));
-
         }
-        // Search in imported files
         for (KeywordFile imported : importFiles) {
             if (imported.getImportType() == ImportType.RESOURCE || imported.getImportType() == ImportType.LIBRARY) {
                 Optional<DefinedKeyword> match = imported.getDefinedKeyword(keywordText);
-                if (match.isPresent()) return match.get().reference();
+                if (match.isPresent()) {
+                    return match.get().reference();
+                }
             }
         }
         return null;
     }
 
-    // Method to get all files in a folder recursively
     public static List<RobotFile> getAllFilesInFolder(Project project, String folderPath) {
         VirtualFile targetFolder = LocalFileSystem.getInstance().findFileByNioFile(Paths.get(folderPath));
 
         List<RobotFile> fileList = new ArrayList<>();
         if (targetFolder != null && targetFolder.isDirectory()) {
-            getAllFiles(project, targetFolder, fileList); // Recursively gather all files
+            getAllFiles(project, targetFolder, fileList);
         }
         return fileList;
     }
 
-    // Helper method to recursively add files to the list
     private static void getAllFiles(Project project, VirtualFile folder, List<RobotFile> fileList) {
         for (VirtualFile file : folder.getChildren()) {
             if (file.isDirectory()) {
-//                getAllFiles(file, fileList); // Recurse for subdirectories
+//                getAllFiles(file, fileList);
             } else {
-                if(file.getFileType() instanceof RobotFeatureFileType){
+                if (file.getFileType() instanceof RobotFeatureFileType) {
                     RobotFile robotFile = (RobotFile) PsiManager.getInstance(project).findFile(file);
-                    if(robotFile != null){
-                        fileList.add(robotFile); // Add files to the list
+                    if (robotFile != null) {
+                        fileList.add(robotFile);
                     }
                 }
             }
@@ -169,17 +166,6 @@ public class ResolverUtils {
             }
         }
 
-        // ROBOTFRAMEWORK only import variable from Variable and Resource
-        // following code done in RobotFileImpl.getDefinedVariables()
-//        boolean includeTransitive = RobotOptionsProvider.getInstance(file.getProject()).allowTransitiveImports();
-//        for (KeywordFile imported : robotFile.getImportedFiles(includeTransitive)) {
-//            for (DefinedVariable variable : imported.getDefinedVariables()) {
-//                if (variable.matches(variableText)) {
-//                    return variable.reference();
-//                }
-//            }
-//        }
-        // TODO: __init__ files...
         return null;
     }
 
@@ -200,12 +186,10 @@ public class ResolverUtils {
             containingStatement = containingStatement.getParent();
         }
         if (containingStatement instanceof KeywordDefinition) {
-            // we want to go backwards to get the latest setter
             PsiElement[] children = containingStatement.getChildren();
             boolean seenParent = false;
             for (int i = children.length - 1; i >= 0; i--) {
                 PsiElement child = children[i];
-                // skip everything until we go past ourselves
                 if (child == parent) {
                     seenParent = true;
                     continue;
@@ -213,9 +197,7 @@ public class ResolverUtils {
                 if (!seenParent) {
                     continue;
                 }
-                // now start checking for definitions
                 if (child instanceof DefinedVariable) {
-                    // ${x}  some keyword results
                     if (((DefinedVariable) child).matches(variableText)) {
                         return child;
                     }
@@ -233,49 +215,47 @@ public class ResolverUtils {
             }
         }
         if (VARIABLE_IS_NUMBER.matcher(variableText).matches()) {
-            // just return something, for number it don't need resolving
             return parent;
         }
         return null;
     }
 
-    /**
-     * Walks the keyword tree looking for global variable setting keywords.
-     * This only includes variables that are set in this manner as everything else
-     * is out of scope.
-     *
-     * @param statement            the keyword statement to find a variable in.
-     * @param text                 the variable text we are looking for.
-     * @return the matching definition if it exists; null otherwise.
-     */
     @Nullable
     private static PsiElement walkKeyword(@Nullable KeywordStatement statement, String text) {
-        if (statement == null) {
+        return walkKeyword(statement, text, new HashSet<>(), 0);
+    }
+
+    @Nullable
+    private static PsiElement walkKeyword(@Nullable KeywordStatement statement, String text,
+                                          Set<PsiElement> visitedKeywords, int depth) {
+        if (statement == null || depth > MAX_KEYWORD_WALK_DEPTH) {
             return null;
         }
-        // set test variable  ${x}  ${y}
         DefinedVariable variable = statement.getGlobalVariable();
         if (variable != null && variable.matches(text)) {
             return variable.reference();
-        } else {
-            KeywordInvokable invokable = statement.getInvokable();
-            if (invokable != null) {
-                PsiReference reference = invokable.getReference();
-                if (reference != null) {
-                    PsiElement resolved = reference.resolve();
-                    if (resolved instanceof KeywordDefinition) {
-                        List<KeywordInvokable> keywords = ((KeywordDefinition) resolved).getInvokedKeywords();
-                        Collections.reverse(keywords);
-                        for (KeywordInvokable invoked : keywords) {
-                            PsiElement parent = invoked.getParent();
-                            if (parent instanceof KeywordStatement) {
-                                PsiElement result = walkKeyword((KeywordStatement) parent, text);
-                                if (result != null) {
-                                    return result;
-                                }
-                            }
-                        }
-                    }
+        }
+
+        KeywordInvokable invokable = statement.getInvokable();
+        if (invokable == null) {
+            return null;
+        }
+        PsiReference reference = invokable.getReference();
+        if (reference == null) {
+            return null;
+        }
+        PsiElement resolved = reference.resolve();
+        if (!(resolved instanceof KeywordDefinition) || !visitedKeywords.add(resolved)) {
+            return null;
+        }
+
+        List<KeywordInvokable> keywords = ((KeywordDefinition) resolved).getInvokedKeywords();
+        for (int i = keywords.size() - 1; i >= 0; i--) {
+            PsiElement parent = keywords.get(i).getParent();
+            if (parent instanceof KeywordStatement) {
+                PsiElement result = walkKeyword((KeywordStatement) parent, text, visitedKeywords, depth + 1);
+                if (result != null) {
+                    return result;
                 }
             }
         }

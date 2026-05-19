@@ -2,6 +2,7 @@ package com.github.nghiatm.robotframeworkplugin.ide.action;
 
 import com.github.nghiatm.robotframeworkplugin.ide.config.RobotOptionsProvider;
 import com.intellij.icons.AllIcons;
+import com.intellij.openapi.actionSystem.ActionUpdateThread;
 import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.project.Project;
@@ -17,6 +18,11 @@ public class ShowResultAction extends AnAction {
     public ShowResultAction(){
         super("Open Result", "Open Result In Browser", AllIcons.Actions.Show);
     }
+    @Override
+    public @NotNull ActionUpdateThread getActionUpdateThread() {
+        return ActionUpdateThread.EDT;
+    }
+
     @Override
     public void actionPerformed(@NotNull AnActionEvent e) {
         File file = new File(getLogFilePath(e.getProject()));
@@ -46,7 +52,7 @@ public class ShowResultAction extends AnAction {
     }
 
     private String getLogFilePath(Project project){
-        String outputDir = RobotOptionsProvider.getInstance(project).getOutputDir();
+        String outputDir = RobotOptionsProvider.getInstance().getOutputDir();
         String path= project.getBasePath();
         if(StringUtils.isNotBlank(outputDir)) {
             path += File.separator + outputDir;
