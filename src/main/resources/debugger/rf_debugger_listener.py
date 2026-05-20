@@ -25,7 +25,11 @@ import sys
 import threading
 import time
 
-
+VERBOSE = False  # set to True to enable debug logging to console
+def log_to_console(msg):
+        if VERBOSE:
+            print(f'[RF-DBG] {msg}', file=sys.stderr, flush=True)
+            
 class rf_debugger_listener:
     ROBOT_LISTENER_API_VERSION = 2
 
@@ -45,13 +49,16 @@ class rf_debugger_listener:
         self._current_file = ''     # tracks current .robot file from suite/test events
         self._cached_vars_json = '[]'  # vars snapshot taken on RF main thread when paused
 
-        print(f'[RF-DBG] Listener init, connecting to port {self._port}', file=sys.stderr, flush=True)
+        log_to_console(f'Listener init, connecting to port {self._port}')
+
         self._connect()
         self._wait_for_ready()
         self._reader_thread = threading.Thread(target=self._read_loop, daemon=True)
         self._reader_thread.start()
 
     # ── connection ────────────────────────────────────────────────────────────
+
+    
 
     def _connect(self):
         # Retry a few times in case the IDE server socket isn't ready yet.
@@ -92,10 +99,9 @@ class rf_debugger_listener:
                     break
                 self._apply_command(line)
         except Exception as e:
-            print(f'[RF-DBG] _wait_for_ready error: {e}', file=sys.stderr, flush=True)
+            log_to_console(f'_wait_for_ready error: {e}')
         # Always report how many breakpoints we received
-        print(f'[RF-DBG] Ready. Registered {len(self._breakpoints)} breakpoint(s): '
-              f'{sorted(self._breakpoints)}', file=sys.stderr, flush=True)
+        log_to_console(f'Ready. Registered {len(self._breakpoints)} breakpoint(s): ')
 
     # ── background command reader ─────────────────────────────────────────────
 
@@ -109,10 +115,9 @@ class rf_debugger_listener:
                 try:
                     self._apply_command(line)
                 except Exception as e:
-                    print(f'[RF-DBG] _apply_command error ({line!r}): {e}',
-                          file=sys.stderr, flush=True)
+                    log_to_console(f'_apply_command error ({line!r}): {e}')
         except Exception as e:
-            print(f'[RF-DBG] _read_loop connection error: {e}', file=sys.stderr, flush=True)
+            log_to_console(f'_read_loop error: {e}')
         # Only reach here on genuine socket close / IDE disconnect.
         self._resume_event.set()
 
@@ -155,7 +160,7 @@ class rf_debugger_listener:
                 # Safe: RF main thread is still paused in _resume_event.wait().
                 self._cached_vars_json = self._get_vars_json()
             except Exception as e:
-                print(f'[RF-DBG] SET_VAR parse error: {e}', file=sys.stderr, flush=True)
+                log_to_console(f'SET_VAR parse error ({rest!r}): {e}')
 
     # ── listener callbacks ────────────────────────────────────────────────────
 
@@ -244,7 +249,7 @@ class rf_debugger_listener:
                 result.append({'name': name, 'value': str_val, 'type': type(value).__name__})
             return json.dumps(result)
         except Exception as e:
-            print(f'[RF-DBG] get_vars error: {e}', file=sys.stderr, flush=True)
+            log_to_console(f'_get_vars_json error: {e}')
             return '[]'
 
     def _set_variable(self, name, value_str):
@@ -262,9 +267,9 @@ class rf_debugger_listener:
                 bi.set_local_variable(name, value)   # RF 4.0+: sets in innermost scope
             except AttributeError:
                 bi.set_test_variable(name, value)    # fallback for older RF
-            print(f'[RF-DBG] SET {name} = {value!r}', file=sys.stderr, flush=True)
+            log_to_console(f'SET {name} = {value!r}')
         except Exception as e:
-            print(f'[RF-DBG] set_var error {name}={value_str}: {e}', file=sys.stderr, flush=True)
+            log_to_console(f'_set_variable error {name}={value_str}: {e}')
 
     @staticmethod
     def _is_builtin_var(name):
@@ -294,7 +299,7 @@ class rf_debugger_listener:
             # arrives between releasing the lock and clearing the event.
             self._resume_event.clear()
 
-        print(f'[RF-DBG] PAUSING at {source}:{lineno}', file=sys.stderr, flush=True)
+        log_to_console(f'PAUSING at {source}:{lineno} (breakpoint hit: {bp_hit}, step hit: {step_hit})')
         # Snapshot variables NOW on the RF main thread — safe and immediate.
         self._cached_vars_json = self._get_vars_json()
         self._send('STOPPED:' + source + ':' + str(lineno))

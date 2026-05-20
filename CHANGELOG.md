@@ -1,6 +1,7 @@
 ## [1.2.9]
 ### Added
 - Support debug breakpoint in Robot file
+- Enhance console output
 ### Fixed
 - Fix issue #20 https://github.com/trannghia190/robotframework-helper/issues/20
 - Fix some deprecated API usage for compatibility with new version of IntelliJ IDEA

@@ -8,7 +8,9 @@ import com.intellij.execution.ExecutionResult;
 import com.intellij.execution.Executor;
 import com.intellij.execution.configurations.CommandLineState;
 import com.intellij.execution.configurations.GeneralCommandLine;
+import com.intellij.execution.filters.TextConsoleBuilder;
 import com.intellij.execution.filters.TextConsoleBuilderFactory;
+import com.intellij.execution.filters.UrlFilter;
 import com.intellij.execution.process.KillableColoredProcessHandler;
 import com.intellij.execution.process.ProcessEvent;
 import com.intellij.execution.process.ProcessHandler;
@@ -17,16 +19,13 @@ import com.intellij.execution.process.ProcessTerminatedListener;
 import com.intellij.execution.runners.ExecutionEnvironment;
 import com.intellij.execution.runners.ProgramRunner;
 import com.intellij.execution.ui.ConsoleView;
-import com.intellij.util.io.BaseOutputReader;
-import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.module.Module;
 import com.intellij.openapi.module.ModuleManager;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.projectRoots.Sdk;
 import com.intellij.openapi.roots.ProjectRootManager;
 import com.intellij.openapi.util.Key;
-import com.intellij.openapi.util.Pair;
-import com.intellij.openapi.util.Ref;
+import com.intellij.util.io.BaseOutputReader;
 import com.jetbrains.python.sdk.PythonSdkUtil;
 import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.NotNull;
@@ -181,9 +180,12 @@ public class RobotRunProfileState extends CommandLineState implements ProcessLis
     }
 
     private ConsoleView createAndAttachConsole(ProcessHandler processHandler) {
-        ConsoleView consoleView = TextConsoleBuilderFactory.getInstance()
-                .createBuilder(environment.getProject())
-                .getConsole();
+        TextConsoleBuilder builder = TextConsoleBuilderFactory.getInstance()
+                .createBuilder(environment.getProject());
+        builder.addFilter(new UrlFilter());
+        builder.addFilter(new RobotLocalFileHyperlinkFilter(environment.getProject()));
+        builder.addFilter(new RobotReportHyperlinkFilter(environment.getProject()));
+        ConsoleView consoleView = builder.getConsole();
         consoleView.attachToProcess(processHandler);
         return consoleView;
     }

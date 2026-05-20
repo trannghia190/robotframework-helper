@@ -2,7 +2,9 @@ package com.github.nghiatm.robotframeworkplugin.ide.execution;
 
 import com.github.nghiatm.robotframeworkplugin.ide.execution.breakpoint.RobotLineBreakpointHandler;
 import com.github.nghiatm.robotframeworkplugin.ide.execution.breakpoint.RobotLineBreakpointProperties;
+import com.intellij.execution.filters.TextConsoleBuilder;
 import com.intellij.execution.filters.TextConsoleBuilderFactory;
+import com.intellij.execution.filters.UrlFilter;
 import com.intellij.execution.process.KillableProcessHandler;
 import com.intellij.execution.process.ProcessAdapter;
 import com.intellij.execution.process.ProcessEvent;
@@ -11,13 +13,17 @@ import com.intellij.execution.ui.ConsoleView;
 import com.intellij.execution.ui.ExecutionConsole;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.diagnostic.Logger;
+import com.intellij.openapi.ui.MessageType;
 import com.intellij.openapi.vfs.LocalFileSystem;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.ui.ColoredTextContainer;
 import com.intellij.ui.SimpleTextAttributes;
 import com.intellij.xdebugger.XDebugProcess;
 import com.intellij.xdebugger.XDebugSession;
+import com.intellij.xdebugger.XDebuggerManager;
+import com.intellij.xdebugger.XDebuggerUtil;
 import com.intellij.xdebugger.XSourcePosition;
+import com.intellij.xdebugger.breakpoints.XBreakpoint;
 import com.intellij.xdebugger.breakpoints.XBreakpointHandler;
 import com.intellij.xdebugger.breakpoints.XLineBreakpoint;
 import com.intellij.xdebugger.evaluation.XDebuggerEditorsProvider;
@@ -26,7 +32,6 @@ import com.intellij.xdebugger.frame.XExecutionStack;
 import com.intellij.xdebugger.frame.XStackFrame;
 import com.intellij.xdebugger.frame.XSuspendContext;
 import com.intellij.xdebugger.frame.XValueChildrenList;
-import com.intellij.xdebugger.XDebuggerUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -46,8 +51,11 @@ import java.util.concurrent.TimeUnit;
 public class RoboDebuggerProcess extends XDebugProcess {
 
     private static final Logger LOG = Logger.getInstance(RoboDebuggerProcess.class);
+    private static final int INITIAL_BREAKPOINT_HANDSHAKE_DELAY_MS = 300;
 
     private final RobotDebugServer server;
+    private final List<String> discoveredRobotBreakpointLocations = new ArrayList<>();
+    private volatile boolean staleBreakpointWarningShown = false;
     private final ProcessHandler processHandler;
     private final RobotLineBreakpointHandler breakpointHandler;
 
@@ -97,18 +105,15 @@ public class RoboDebuggerProcess extends XDebugProcess {
 
     private void runHandshake() {
         try {
+            refreshDiscoveredRobotBreakpoints();
+            LOG.info("Robot debugger discovered " + discoveredRobotBreakpointLocations.size() + " Robot-file breakpoint(s) before handshake");
             // Accept the connection IMMEDIATELY — the Python listener is blocked
             // waiting for READY, so the process won't exit. Only after the TCP
             // connection is established do we pause to let IntelliJ finish
             // registering breakpoints before sending READY.
-            server.acceptAndHandshake(toOneBasedMap(), 300);
-            if (breakpointsByFile.isEmpty()) {
-                getSession().reportMessage(
-                        "No Robot Framework breakpoints registered. " +
-                        "If you have breakpoints set in .robot files, try removing and re-adding them " +
-                        "(old breakpoints may be the wrong type and need to be recreated).",
-                        com.intellij.openapi.ui.MessageType.WARNING);
-            }
+            server.acceptAndHandshake(toOneBasedMap(), INITIAL_BREAKPOINT_HANDSHAKE_DELAY_MS);
+            LOG.info("Robot debugger registered " + countRegisteredBreakpoints() + " breakpoint(s) across " + breakpointsByFile.size() + " file(s) at handshake time");
+            reportBreakpointRegistrationIssuesIfNeeded();
             server.startReadLoop();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -162,6 +167,66 @@ public class RoboDebuggerProcess extends XDebugProcess {
         return result;
     }
 
+    private void refreshDiscoveredRobotBreakpoints() {
+        discoveredRobotBreakpointLocations.clear();
+        XBreakpoint<?>[] allBreakpoints = XDebuggerManager.getInstance(getSession().getProject())
+                .getBreakpointManager()
+                .getAllBreakpoints();
+        for (XBreakpoint<?> breakpoint : allBreakpoints) {
+            if (!(breakpoint instanceof XLineBreakpoint<?>)) {
+                continue;
+            }
+            XSourcePosition position = ((XLineBreakpoint<?>) breakpoint).getSourcePosition();
+            if (position == null || !isRobotBreakpointFile(position.getFile())) {
+                continue;
+            }
+            String location = canonicalBreakpointLocation(position);
+            discoveredRobotBreakpointLocations.add(location);
+            LOG.info("Discovered Robot-file breakpoint in manager: " + location + " type=" + breakpoint.getType().getId());
+        }
+    }
+
+    private void reportBreakpointRegistrationIssuesIfNeeded() {
+        if (staleBreakpointWarningShown) {
+            return;
+        }
+        if (discoveredRobotBreakpointLocations.isEmpty()) {
+            LOG.info("Robot debugger started with no Robot-file breakpoints in the breakpoint manager");
+            return;
+        }
+        if (!breakpointsByFile.isEmpty()) {
+            LOG.info("Robot debugger has registered breakpoint(s) for this session");
+            return;
+        }
+        staleBreakpointWarningShown = true;
+        String message = "Robot-file breakpoints were found, but none were registered for this debug session. " +
+                "These breakpoints are likely stale or of the wrong type. Remove and re-add the gutter breakpoint, then restart debugging.";
+        LOG.warn(message + " Discovered breakpoints: " + discoveredRobotBreakpointLocations);
+        getSession().reportMessage(message, MessageType.WARNING);
+    }
+
+    private int countRegisteredBreakpoints() {
+        int count = 0;
+        for (Set<Integer> lines : breakpointsByFile.values()) {
+            count += lines.size();
+        }
+        return count;
+    }
+
+    private boolean isRobotBreakpointFile(@NotNull VirtualFile file) {
+        String extension = file.getExtension();
+        return "robot".equalsIgnoreCase(extension) || "resource".equalsIgnoreCase(extension);
+    }
+
+    private @NotNull String canonicalBreakpointLocation(@NotNull XSourcePosition position) {
+        String path = position.getFile().getPath();
+        try {
+            path = new java.io.File(path).getCanonicalPath();
+        } catch (Exception ignored) {
+        }
+        return path + ":" + (position.getLine() + 1);
+    }
+
     // ── breakpoints ───────────────────────────────────────────────────────────
 
     public void registerBreakpoint(@NotNull XLineBreakpoint<RobotLineBreakpointProperties> bp) {
@@ -173,7 +238,7 @@ public class RoboDebuggerProcess extends XDebugProcess {
             path = new java.io.File(path).getCanonicalPath();
         } catch (Exception ignored) {}
         int line = pos.getLine(); // 0-based
-        LOG.warn("Registering breakpoint: " + path + ":" + (line + 1));
+        LOG.info("Registering Robot breakpoint for session: " + path + ":" + (line + 1));
         breakpointsByFile.computeIfAbsent(path, k -> ConcurrentHashMap.newKeySet()).add(line);
         server.addBreakpoint(path, line + 1); // listener uses 1-based
     }
@@ -225,9 +290,12 @@ public class RoboDebuggerProcess extends XDebugProcess {
      */
     @Override
     public @NotNull ExecutionConsole createConsole() {
-        ConsoleView console = TextConsoleBuilderFactory.getInstance()
-                .createBuilder(getSession().getProject())
-                .getConsole();
+        TextConsoleBuilder builder = TextConsoleBuilderFactory.getInstance()
+                .createBuilder(getSession().getProject());
+        builder.addFilter(new UrlFilter());
+        builder.addFilter(new RobotLocalFileHyperlinkFilter(getSession().getProject()));
+        builder.addFilter(new RobotReportHyperlinkFilter(getSession().getProject()));
+        ConsoleView console = builder.getConsole();
         console.attachToProcess(processHandler);
         // Start the stdout/stderr reader thread so RF output appears in the console
         // and processTerminated fires when the process exits.
