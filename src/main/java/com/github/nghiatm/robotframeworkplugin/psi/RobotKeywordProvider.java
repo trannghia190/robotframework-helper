@@ -206,10 +206,12 @@ public class RobotKeywordProvider {
         addRecommendation(RobotTokenTypes.RESERVED_WORD_NEWLINE_INDENT_SUPERSPACE, "TRY", "TRY");
         addRecommendation(RobotTokenTypes.RESERVED_WORD, "EXCEPT", "EXCEPT");
         addRecommendation(RobotTokenTypes.RESERVED_WORD_NEWLINE_INDENT_SUPERSPACE, "FINALLY", "FINALLY");
+        addRecommendation(RobotTokenTypes.RESERVED_WORD_NEWLINE_INDENT_SUPERSPACE, "GROUP", "GROUP");
         addRecommendation(RobotTokenTypes.RESERVED_WORD, "WHILE", "WHILE");
         addRecommendation(RobotTokenTypes.RESERVED_WORD_NEWLINE_INDENT, "BREAK", "BREAK");
         addRecommendation(RobotTokenTypes.RESERVED_WORD_NEWLINE_INDENT, "CONTINUE", "CONTINUE");
         addRecommendation(RobotTokenTypes.RESERVED_WORD, "RETURN", "RETURN");
+        addRecommendation(RobotTokenTypes.RESERVED_WORD, "VAR", "VAR");
     }
 
     private static void addRecommendation(@NotNull RobotElementType type, @NotNull String word, @NotNull String lookup) {

@@ -10,6 +10,7 @@ public class BracketSettingImpl extends RobotPsiElementBase implements BracketSe
 
     private static final String ARGUMENTS = "[Arguments]";
     private static final String TEARDOWN = "[Teardown]";
+    private static final String RETURN = "[Return]";
 
     public BracketSettingImpl(@NotNull final ASTNode node) {
         super(node);
@@ -25,5 +26,11 @@ public class BracketSettingImpl extends RobotPsiElementBase implements BracketSe
     public boolean isTeardown() {
         // TODO: better OO
         return TEARDOWN.equalsIgnoreCase(getPresentableText());
+    }
+
+    @Override
+    public boolean isReturn() {
+        // TODO: better OO
+        return RETURN.equalsIgnoreCase(getPresentableText());
     }
 }

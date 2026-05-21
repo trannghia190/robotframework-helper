@@ -18,4 +18,11 @@ public interface BracketSetting extends RobotStatement {
      * @return true if this is a teardown element; false otherwise.
      */
     boolean isTeardown();
+
+    /**
+     * Determines if the current element is a '[Return]' element.
+     *
+     * @return true if this is a return element; false otherwise.
+     */
+    boolean isReturn();
 }

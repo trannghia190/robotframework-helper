@@ -1,3 +1,7 @@
+## [1.2.9.1]
+### Added
+- Support RF9.0 syntax
+
 ## [1.2.9]
 ### Added
 - Support debug breakpoint in Robot file

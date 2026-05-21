@@ -4,14 +4,16 @@
     <variable name="list" expression="&quot;@{ELEMENTS}&quot;" defaultValue="" alwaysStopAt="true" />
     <variable name="content" expression="&quot;Log    ${element}&quot;" defaultValue="" alwaysStopAt="true" />
     <context>
-      <option name="Robot" value="true" />
+      <option name="RobotFrameworkTemplate" value="true" />
+      <option name="RobotResourceFrameworkTemplate" value="true" />
     </context>
   </template>
   <template name="while" value="WHILE    $cond$&#10;    $content$&#10;END" description="While loop" toReformat="false" toShortenFQNames="true">
     <variable name="cond" expression="&quot;${rc} != 0&quot;" defaultValue="" alwaysStopAt="true" />
     <variable name="content" expression="&quot;Log     ${rc}&quot;" defaultValue="" alwaysStopAt="true" />
     <context>
-      <option name="Robot" value="true" />
+      <option name="RobotFrameworkTemplate" value="true" />
+      <option name="RobotResourceFrameworkTemplate" value="true" />
     </context>
   </template>
   <template name="whilelimit" value="WHILE    $cond$    limit=$limit$&#10;    $content$&#10;END" description="While loop with Limit" toReformat="false" toShortenFQNames="true">
@@ -19,14 +21,16 @@
     <variable name="limit" expression="&quot;10&quot;" defaultValue="" alwaysStopAt="true" />
     <variable name="content" expression="" defaultValue="" alwaysStopAt="true" />
     <context>
-      <option name="Robot" value="true" />
+      <option name="RobotFrameworkTemplate" value="true" />
+      <option name="RobotResourceFrameworkTemplate" value="true" />
     </context>
   </template>
   <template name="if" value="IF   $cond$&#10;   $content$&#10;END" description="IF...END" toReformat="false" toShortenFQNames="true">
     <variable name="cond" expression="" defaultValue="" alwaysStopAt="true" />
     <variable name="content" expression="" defaultValue="" alwaysStopAt="true" />
     <context>
-      <option name="Robot" value="true" />
+      <option name="RobotFrameworkTemplate" value="true" />
+      <option name="RobotResourceFrameworkTemplate" value="true" />
     </context>
   </template>
   <template name="ifelse" value="IF    $cond$&#10;    $content$&#10;ELSE&#10;    $content1$&#10;END" description="IF... ELSE...END" toReformat="false" toShortenFQNames="true">
@@ -34,7 +38,8 @@
     <variable name="content" expression="" defaultValue="" alwaysStopAt="true" />
     <variable name="content1" expression="" defaultValue="" alwaysStopAt="true" />
     <context>
-      <option name="Robot" value="true" />
+      <option name="RobotFrameworkTemplate" value="true" />
+      <option name="RobotResourceFrameworkTemplate" value="true" />
     </context>
   </template>
   <template name="tryexception" value="TRY&#10;    $contentKeyword$&#10;EXCEPT    $errorMsg$&#10;    $errorHandleKeyword$&#10;END" description="TRY...EXCEPTION...END" toReformat="false" toShortenFQNames="true">
@@ -42,7 +47,38 @@
     <variable name="errorMsg" expression="" defaultValue="" alwaysStopAt="true" />
     <variable name="errorHandleKeyword" expression="" defaultValue="" alwaysStopAt="true" />
     <context>
-      <option name="Robot" value="true" />
+      <option name="RobotFrameworkTemplate" value="true" />
+      <option name="RobotResourceFrameworkTemplate" value="true" />
+    </context>
+  </template>
+  <template name="group" value="GROUP    $name$&#10;    $content$&#10;END" description="GROUP...END" toReformat="false" toShortenFQNames="true">
+    <variable name="name" expression="" defaultValue="&quot;Example group&quot;" alwaysStopAt="true" />
+    <variable name="content" expression="" defaultValue="&quot;Log    inside group&quot;" alwaysStopAt="true" />
+    <context>
+      <option name="RobotFrameworkTemplate" value="true" />
+      <option name="RobotResourceFrameworkTemplate" value="true" />
+    </context>
+  </template>
+  <template name="var" value="VAR    $name$    $value$" description="VAR assignment" toReformat="false" toShortenFQNames="true">
+    <variable name="name" expression="" defaultValue="&quot;${value}&quot;" alwaysStopAt="true" />
+    <variable name="value" expression="" defaultValue="&quot;example&quot;" alwaysStopAt="true" />
+    <context>
+      <option name="RobotFrameworkTemplate" value="true" />
+      <option name="RobotResourceFrameworkTemplate" value="true" />
+    </context>
+  </template>
+  <template name="return" value="RETURN    $value$" description="RETURN statement" toReformat="false" toShortenFQNames="true">
+    <variable name="value" expression="" defaultValue="&quot;${value}&quot;" alwaysStopAt="true" />
+    <context>
+      <option name="RobotFrameworkTemplate" value="true" />
+      <option name="RobotResourceFrameworkTemplate" value="true" />
+    </context>
+  </template>
+  <template name="brreturn" value="[Return]    $value$" description="[Return] setting" toReformat="false" toShortenFQNames="true">
+    <variable name="value" expression="" defaultValue="&quot;${value}&quot;" alwaysStopAt="true" />
+    <context>
+      <option name="RobotFrameworkTemplate" value="true" />
+      <option name="RobotResourceFrameworkTemplate" value="true" />
     </context>
   </template>
 </templateSet>

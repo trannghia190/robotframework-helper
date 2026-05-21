@@ -67,6 +67,7 @@
 
         <defaultLiveTemplates file="/liveTemplates/RobotFramework.xml"/>
         <liveTemplateContext implementation="com.github.nghiatm.robotframeworkplugin.ide.RobotFrameworkContext"/>
+        <liveTemplateContext implementation="com.github.nghiatm.robotframeworkplugin.ide.RobotResourceFrameworkContext"/>
 
         <!-- Manipulators -->
         <lang.elementManipulator forClass="com.github.nghiatm.robotframeworkplugin.psi.element.KeywordInvokable"
