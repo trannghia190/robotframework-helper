@@ -1,10 +1,12 @@
 package com.github.nghiatm.robotframeworkplugin.psi.ref;
 
+import com.github.nghiatm.robotframeworkplugin.psi.RobotProjectData;
 import com.github.nghiatm.robotframeworkplugin.psi.element.KeywordDefinitionImpl;
 import com.github.nghiatm.robotframeworkplugin.psi.element.KeywordInvokable;
 import com.github.nghiatm.robotframeworkplugin.psi.util.PerformanceCollector;
 import com.github.nghiatm.robotframeworkplugin.psi.util.PerformanceEntity;
 import com.intellij.openapi.project.Project;
+import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiManager;
 import com.intellij.psi.PsiReferenceBase;
@@ -12,16 +14,15 @@ import com.intellij.util.IncorrectOperationException;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.Map;
-import java.util.WeakHashMap;
+import java.util.Locale;
+
+import static com.github.nghiatm.robotframeworkplugin.psi.RobotProjectData.ResolutionCacheValue;
 
 /**
  * @author mrubino
  */
 public class RobotKeywordReference extends PsiReferenceBase<KeywordInvokable> {
-    // Cache mapping from KeywordInvokable to PsiElement
-    public static final Map<String, PsiElement> keywordCache = new WeakHashMap<>();
-
+    private static final String KEYWORD_CACHE_PREFIX = "keyword:";
 
     public RobotKeywordReference(@NotNull KeywordInvokable element) {
         super(element, false);
@@ -34,23 +35,21 @@ public class RobotKeywordReference extends PsiReferenceBase<KeywordInvokable> {
         String keyword = element.getPresentableText();
         PerformanceCollector debug = new PerformanceCollector((PerformanceEntity) element, "resolve");
         try {
-            // Check cache first
-            PsiElement cachedResult = keywordCache.get(keyword.trim().toLowerCase());
-            if (cachedResult != null && cachedResult.isValid()) {
-                return cachedResult;
+            RobotProjectData projectData = RobotProjectData.getInstance(element.getProject());
+            String cacheKey = buildCacheKey(element, keyword);
+            ResolutionCacheValue cachedResult = projectData.getResolutionFromCache(cacheKey);
+            if (cachedResult.isPresent()) {
+                return cachedResult.getElement();
             }
 
-            PsiElement result = ResolverUtils.resolveKeywordFromFile(keyword,  PsiManager.getInstance(element.getProject()).findFile(element.getContainingFile().getVirtualFile()) );
+            PsiElement result = ResolverUtils.resolveKeywordFromFile(keyword,
+                    PsiManager.getInstance(element.getProject()).findFile(element.getContainingFile().getVirtualFile()));
             if (result instanceof KeywordDefinitionImpl) {
                 ((KeywordDefinitionImpl) result).setKeywordRef(element);
             }
-            // Update cache
-            if(result != null){
-                keywordCache.put(keyword.trim().toLowerCase(), result);
-            }
+            projectData.cacheResolution(cacheKey, result);
             return result;
         } catch (Exception e) {
-            // Optionally log the error or handle it appropriately
             return null;
         } finally {
             debug.complete();
@@ -59,23 +58,33 @@ public class RobotKeywordReference extends PsiReferenceBase<KeywordInvokable> {
 
     @Override
     public PsiElement handleElementRename(@NotNull String newElementName) throws IncorrectOperationException {
-        // Invalidate cache on rename
-        keywordCache.remove(getElement().getPresentableText().trim().toLowerCase());
+        invalidateCache(getElement().getProject());
         return super.handleElementRename(newElementName);
     }
 
     @Override
     public PsiElement bindToElement(@NotNull PsiElement element) throws IncorrectOperationException {
-        // Invalidate cache when binding to a new element
-        keywordCache.remove(getElement().getPresentableText().trim().toLowerCase());
+        invalidateCache(getElement().getProject());
         return super.bindToElement(element);
     }
 
     public static void invalidateCache(Project project) {
-        // Invalidate the entire cache if needed (e.g., on manual refresh)
-        keywordCache.clear();
+        RobotProjectData.getInstance(project).clearResolutionCaches();
     }
 
+    @NotNull
+    static String buildCacheKey(@NotNull PsiElement element, @NotNull String text) {
+        VirtualFile virtualFile = element.getContainingFile().getOriginalFile().getVirtualFile();
+        String filePath = virtualFile == null ? null : virtualFile.getPath();
+        String normalized = normalize(text);
+        return RobotProjectData.getInstance(element.getProject())
+                .buildScopedCacheKey(filePath, KEYWORD_CACHE_PREFIX + normalized);
+    }
+
+    @NotNull
+    static String normalize(@NotNull String text) {
+        return text.trim().toLowerCase(Locale.ROOT);
+    }
 
     @NotNull
     @Override

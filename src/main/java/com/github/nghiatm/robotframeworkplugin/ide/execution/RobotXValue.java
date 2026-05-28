@@ -1,6 +1,7 @@
 package com.github.nghiatm.robotframeworkplugin.ide.execution;
 
 import com.google.gson.Gson;
+import com.intellij.xdebugger.XExpression;
 import com.intellij.xdebugger.frame.XNamedValue;
 import com.intellij.xdebugger.frame.XValueModifier;
 import com.intellij.xdebugger.frame.XValueNode;
@@ -35,10 +36,17 @@ public class RobotXValue extends XNamedValue {
     public @Nullable XValueModifier getModifier() {
         return new XValueModifier() {
             @Override
+            public void setValue(@NotNull XExpression expression, @NotNull XModificationCallback callback) {
+                applyValue(expression.getExpression(), callback);
+            }
+
+            @Override
             public void setValue(@NotNull String expression, @NotNull XModificationCallback callback) {
-                // Update local copy immediately so the panel refreshes to the new value.
+                applyValue(expression, callback);
+            }
+
+            private void applyValue(@NotNull String expression, @NotNull XModificationCallback callback) {
                 variable = new RobotVariable(variable.name, expression, variable.type);
-                // Send the new value to the RF listener.
                 Map<String, String> payload = Map.of("name", variable.name, "value", expression);
                 server.sendSetVar(GSON.toJson(payload));
                 callback.valueModified();

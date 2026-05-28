@@ -2,6 +2,7 @@ package com.github.nghiatm.robotframeworkplugin.psi.element;
 
 import com.github.nghiatm.robotframeworkplugin.ide.config.RobotOptionsProvider;
 import com.github.nghiatm.robotframeworkplugin.ide.icons.RobotIcons;
+import com.github.nghiatm.robotframeworkplugin.psi.RobotProjectData;
 import com.github.nghiatm.robotframeworkplugin.psi.dto.ImportType;
 import com.github.nghiatm.robotframeworkplugin.psi.ref.PythonResolver;
 import com.github.nghiatm.robotframeworkplugin.psi.ref.RobotPythonClass;
@@ -87,6 +88,7 @@ public class HeadingImpl extends RobotPsiElementBase implements Heading {
     @Override
     public void subtreeChanged() {
         super.subtreeChanged();
+        clearProjectResolutionCaches();
         if (isSettings()) {
             this.keywordFiles = null;
             PsiFile file = getContainingFile();
@@ -110,6 +112,7 @@ public class HeadingImpl extends RobotPsiElementBase implements Heading {
 
     @Override
     public void importsChanged() {
+        clearProjectResolutionCaches();
         this.definedKeywords = null;
         this.testCases = null;
         this.keywordFiles = null;
@@ -118,6 +121,14 @@ public class HeadingImpl extends RobotPsiElementBase implements Heading {
         this.usedVariables = null;
         this.referencedFiles = null;
         this.declaredVariables = null;
+    }
+
+    private void clearProjectResolutionCaches() {
+        VirtualFile virtualFile = getContainingFile().getOriginalFile().getVirtualFile();
+        String filePath = virtualFile == null ? null : virtualFile.getPath();
+        RobotProjectData projectData = RobotProjectData.getInstance(getProject());
+        projectData.clearResolutionCachesForFile(filePath);
+        projectData.clearAllLookupCaches();
     }
 
     @NotNull

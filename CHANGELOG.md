@@ -1,14 +1,17 @@
 ## [1.2.9.1]
-### Added
-- Support RF9.0 syntax
+### Changed
+- Optimize caching performance
+- Optimize performance for finding keyword references
 
 ## [1.2.9]
 ### Added
 - Support debug breakpoint in Robot file
 - Enhance console output
+- Support RF9.0 syntax
 ### Fixed
 - Fix issue #20 https://github.com/trannghia190/robotframework-helper/issues/20
 - Fix some deprecated API usage for compatibility with new version of IntelliJ IDEA
+- Fix IDE Compatibility
 
 ## [1.2.8.3]
 ### Fixed

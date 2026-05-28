@@ -2,6 +2,7 @@ package com.github.nghiatm.robotframeworkplugin.psi.ref;
 
 import com.github.nghiatm.robotframeworkplugin.ide.config.RobotOptionsProvider;
 import com.github.nghiatm.robotframeworkplugin.psi.RobotFeatureFileType;
+import com.github.nghiatm.robotframeworkplugin.psi.RobotProjectData;
 import com.github.nghiatm.robotframeworkplugin.psi.dto.ImportType;
 import com.github.nghiatm.robotframeworkplugin.psi.element.Argument;
 import com.github.nghiatm.robotframeworkplugin.psi.element.DefinedKeyword;
@@ -20,20 +21,25 @@ import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiManager;
 import com.intellij.psi.PsiReference;
 import org.apache.commons.lang3.StringUtils;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.nio.file.InvalidPathException;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import static com.github.nghiatm.robotframeworkplugin.psi.RobotProjectData.ResolutionCacheValue;
+
 /**
- * @author mrubino
+ * @author
  * @since 2014-06-16
  */
 public class ResolverUtils {
@@ -43,17 +49,15 @@ public class ResolverUtils {
     private static final Pattern IF_ELSE_PATTERN = Pattern.compile("IF|ELSE( IF)?");
     private static final Pattern VARIABLE_IS_NUMBER = Pattern.compile("\\$\\{[-+]?[0-9.]+\\b.*");
     private static final Pattern TRY_EXCEPT_PATTERN = Pattern.compile("TRY|EXCEPT|FINALLY");
+    private static final String EXTERNAL_KEYWORD_CACHE_PREFIX = "external-keyword:";
+    private static final String EXTERNAL_FOLDER_PREFIX = "external-folder:";
 
     private ResolverUtils() {
     }
 
     @Nullable
     public static PsiElement resolveKeywordFromFile(@Nullable String keywordText, @Nullable PsiFile file) {
-        if (keywordText == null) {
-            return null;
-        } else if (file == null) {
-            return null;
-        } else if (!(file instanceof RobotFile)) {
+        if (keywordText == null || file == null || !(file instanceof RobotFile)) {
             return null;
         } else if (IF_ELSE_PATTERN.matcher(keywordText).matches()) {
             keywordText = "Run Keyword If";
@@ -74,30 +78,33 @@ public class ResolverUtils {
 
         RobotFile currentRobotFile = (RobotFile) file;
         PsiElement result = doResolveKeyword(currentRobotFile.getProject(), keywordText, Collections.singleton(currentRobotFile), true);
-        if (result == null) {
-            Set<RobotFile> robotFiles = new HashSet<>();
-
-            String[] additionalPaths = RobotOptionsProvider.getInstance().getAdditionalResolveImport().split(";");
-            for (String path : additionalPaths) {
-                robotFiles.addAll(getAllFilesInFolder(file.getProject(), path));
-            }
-            String[] pythonPaths = RobotOptionsProvider.getInstance().getPythonPath().split(";");
-            for (String pythonPath : pythonPaths) {
-                if (StringUtils.isNotBlank(pythonPath)) {
-                    robotFiles.addAll(getAllFilesInFolder(file.getProject(), pythonPath));
-                }
-            }
-            result = doResolveKeyword(file.getProject(), keywordText, robotFiles, false);
+        if (result != null) {
+            return result;
         }
 
+        RobotProjectData projectData = RobotProjectData.getInstance(file.getProject());
+        String externalCacheKey = buildExternalKeywordCacheKey(file, keywordText);
+        ResolutionCacheValue cachedResult = projectData.getResolutionFromCache(externalCacheKey);
+        if (cachedResult.isPresent()) {
+            return cachedResult.getElement();
+        }
+
+        Set<RobotFile> robotFiles = new LinkedHashSet<>();
+        for (String path : getConfiguredResolveFolders(RobotOptionsProvider.getInstance().getAdditionalResolveImport())) {
+            robotFiles.addAll(getAllFilesInFolder(file.getProject(), path));
+        }
+        for (String pythonPath : getConfiguredResolveFolders(RobotOptionsProvider.getInstance().getPythonPath())) {
+            robotFiles.addAll(getAllFilesInFolder(file.getProject(), pythonPath));
+        }
+        result = doResolveKeyword(file.getProject(), keywordText, robotFiles, false);
+        projectData.cacheResolution(externalCacheKey, result);
         return result;
     }
 
     private static PsiElement doResolveKeyword(Project project, String keywordText, Set<RobotFile> robotFiles, boolean isIncludeBuiltin) {
         Set<KeywordFile> importFiles = new HashSet<>();
         for (RobotFile robotFile : robotFiles) {
-            @Nullable String finalKeywordText = keywordText;
-            Optional<DefinedKeyword> match = robotFile.getDefinedKeyword(finalKeywordText);
+            Optional<DefinedKeyword> match = robotFile.getDefinedKeyword(keywordText);
             if (match.isPresent()) {
                 return match.get().reference();
             }
@@ -117,25 +124,77 @@ public class ResolverUtils {
     }
 
     public static List<RobotFile> getAllFilesInFolder(Project project, String folderPath) {
-        VirtualFile targetFolder = LocalFileSystem.getInstance().findFileByNioFile(Paths.get(folderPath));
-
+        String normalizedPath = normalizeFolderPath(folderPath);
+        if (normalizedPath == null) {
+            return Collections.emptyList();
+        }
+        RobotProjectData projectData = RobotProjectData.getInstance(project);
+        String folderKey = EXTERNAL_FOLDER_PREFIX + normalizedPath;
+        if (projectData.hasExternalRobotFolderCache(folderKey)) {
+            return projectData.getExternalRobotFiles(folderKey);
+        }
+        VirtualFile targetFolder = findFolder(normalizedPath);
         List<RobotFile> fileList = new ArrayList<>();
         if (targetFolder != null && targetFolder.isDirectory()) {
             getAllFiles(project, targetFolder, fileList);
         }
+        projectData.cacheExternalRobotFiles(project, folderKey, fileList);
         return fileList;
+    }
+
+    @Nullable
+    private static VirtualFile findFolder(@NotNull String normalizedPath) {
+        try {
+            return LocalFileSystem.getInstance().findFileByNioFile(Paths.get(normalizedPath));
+        } catch (InvalidPathException ignored) {
+            return null;
+        }
+    }
+
+    @Nullable
+    private static String normalizeFolderPath(@Nullable String folderPath) {
+        if (StringUtils.isBlank(folderPath)) {
+            return null;
+        }
+        String trimmed = folderPath.trim();
+        while (trimmed.endsWith("/") || trimmed.endsWith("\\")) {
+            trimmed = trimmed.substring(0, trimmed.length() - 1);
+        }
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    @NotNull
+    private static List<String> getConfiguredResolveFolders(@Nullable String value) {
+        if (StringUtils.isBlank(value)) {
+            return Collections.emptyList();
+        }
+        List<String> results = new ArrayList<>();
+        for (String rawPath : value.split(";")) {
+            String normalizedPath = normalizeFolderPath(rawPath);
+            if (normalizedPath != null) {
+                results.add(normalizedPath);
+            }
+        }
+        return results;
+    }
+
+    @NotNull
+    private static String buildExternalKeywordCacheKey(@NotNull PsiFile file, @NotNull String keywordText) {
+        VirtualFile virtualFile = file.getOriginalFile().getVirtualFile();
+        String filePath = virtualFile == null ? null : virtualFile.getPath();
+        return RobotProjectData.getInstance(file.getProject())
+                .buildScopedCacheKey(filePath, EXTERNAL_KEYWORD_CACHE_PREFIX + RobotKeywordReference.normalize(keywordText));
     }
 
     private static void getAllFiles(Project project, VirtualFile folder, List<RobotFile> fileList) {
         for (VirtualFile file : folder.getChildren()) {
             if (file.isDirectory()) {
-//                getAllFiles(file, fileList);
-            } else {
-                if (file.getFileType() instanceof RobotFeatureFileType) {
-                    RobotFile robotFile = (RobotFile) PsiManager.getInstance(project).findFile(file);
-                    if (robotFile != null) {
-                        fileList.add(robotFile);
-                    }
+                continue;
+            }
+            if (file.getFileType() instanceof RobotFeatureFileType) {
+                RobotFile robotFile = (RobotFile) PsiManager.getInstance(project).findFile(file);
+                if (robotFile != null) {
+                    fileList.add(robotFile);
                 }
             }
         }
@@ -143,11 +202,7 @@ public class ResolverUtils {
 
     @Nullable
     public static PsiElement resolveVariableFromFile(@Nullable String variableText, @Nullable PsiFile file) {
-        if (variableText == null) {
-            return null;
-        } else if (file == null) {
-            return null;
-        } else if (!(file instanceof RobotFile)) {
+        if (variableText == null || file == null || !(file instanceof RobotFile)) {
             return null;
         }
         RobotFile robotFile = (RobotFile) file;
@@ -172,9 +227,7 @@ public class ResolverUtils {
     @Nullable
     public static PsiElement resolveVariableFromStatement(@Nullable String variableText, @Nullable PsiElement parent,
                                                           boolean allowGlobalVariables) {
-        if (variableText == null) {
-            return null;
-        } else if (parent == null) {
+        if (variableText == null || parent == null) {
             return null;
         }
         if (parent instanceof Argument || parent instanceof KeywordInvokable) {

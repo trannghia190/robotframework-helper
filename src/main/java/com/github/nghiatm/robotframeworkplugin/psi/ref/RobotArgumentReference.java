@@ -1,19 +1,24 @@
 package com.github.nghiatm.robotframeworkplugin.psi.ref;
 
+import com.github.nghiatm.robotframeworkplugin.psi.RobotProjectData;
 import com.github.nghiatm.robotframeworkplugin.psi.element.Argument;
 import com.github.nghiatm.robotframeworkplugin.psi.element.Import;
 import com.github.nghiatm.robotframeworkplugin.psi.element.KeywordStatement;
 import com.github.nghiatm.robotframeworkplugin.psi.util.PerformanceCollector;
 import com.github.nghiatm.robotframeworkplugin.psi.util.PerformanceEntity;
+import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiReferenceBase;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import static com.github.nghiatm.robotframeworkplugin.psi.RobotProjectData.ResolutionCacheValue;
+
 /**
  * @author Scott Albertine
  */
 public class RobotArgumentReference extends PsiReferenceBase<Argument> {
+    private static final String ARGUMENT_CACHE_PREFIX = "argument:";
 
     public RobotArgumentReference(@NotNull Argument element) {
         super(element, false);
@@ -24,17 +29,18 @@ public class RobotArgumentReference extends PsiReferenceBase<Argument> {
     public PsiElement resolve() {
         PsiElement parent = getElement().getParent();
         PerformanceCollector debug = new PerformanceCollector((PerformanceEntity) getElement(), "resolve");
-        // Check cache first
         String presentableText = getElement().getPresentableText();
-        if(presentableText.contains("${CURDIR}")){
+        if (presentableText.contains("${CURDIR}")) {
             presentableText = presentableText.replace("${CURDIR}", getElement().getContainingFile().getVirtualFile().getParent().getPath());
         }
-        PsiElement cachedResult = RobotKeywordReference.keywordCache.get(presentableText.trim().toLowerCase());
-        if (cachedResult != null && cachedResult.isValid()) {
-            return cachedResult;
+        RobotProjectData projectData = RobotProjectData.getInstance(getElement().getProject());
+        String cacheKey = buildCacheKey(presentableText);
+        ResolutionCacheValue cachedResult = projectData.getResolutionFromCache(cacheKey);
+        if (cachedResult.isPresent()) {
+            return cachedResult.getElement();
         }
+
         PsiElement result = null;
-        // we only want to attempt to resolve a resource/library for the first argument
         if (parent instanceof Import) {
             PsiElement secondChild = getSecondChild(parent);
             if (secondChild == getElement()) {
@@ -48,10 +54,7 @@ public class RobotArgumentReference extends PsiReferenceBase<Argument> {
         } else if (parent instanceof KeywordStatement) {
             result = resolveKeyword(presentableText);
         }
-        // Update cache
-        if(result != null){
-            RobotKeywordReference.keywordCache.put(presentableText.trim().toLowerCase(), result);
-        }
+        projectData.cacheResolution(cacheKey, result);
         debug.complete();
         return result;
     }
@@ -65,18 +68,16 @@ public class RobotArgumentReference extends PsiReferenceBase<Argument> {
     }
 
     private PsiElement resolveKeyword(String presentableText) {
-        Argument element = getElement();
-        // all files we import are based off the file we are currently in
-        return ResolverUtils.resolveKeywordFromFile(presentableText, element.getContainingFile());
+        return ResolverUtils.resolveKeywordFromFile(presentableText, getElement().getContainingFile());
     }
 
     @Nullable
     private PsiElement resolveLibrary(String presentableText) {
-        if(presentableText.endsWith(".yaml")){
+        if (presentableText.endsWith(".yaml")) {
             return RobotFileManager.findOtherFiles(getElement().getPresentableText(),
                     getElement().getProject(), getElement());
         }
-        if(presentableText.endsWith(".robot")){
+        if (presentableText.endsWith(".robot")) {
             return resolveResource(presentableText);
         }
         return RobotFileManager.findPython(presentableText,
@@ -86,6 +87,13 @@ public class RobotArgumentReference extends PsiReferenceBase<Argument> {
     private PsiElement resolveResource(String presentableText) {
         return RobotFileManager.findRobot(presentableText,
                 getElement().getProject(), getElement());
+    }
+
+    private String buildCacheKey(String presentableText) {
+        VirtualFile virtualFile = getElement().getContainingFile().getOriginalFile().getVirtualFile();
+        String filePath = virtualFile == null ? null : virtualFile.getPath();
+        return RobotProjectData.getInstance(getElement().getProject())
+                .buildScopedCacheKey(filePath, ARGUMENT_CACHE_PREFIX + RobotKeywordReference.normalize(presentableText));
     }
 
     @NotNull

@@ -4,7 +4,6 @@ import com.github.nghiatm.robotframeworkplugin.ide.config.RobotOptionsProvider;
 import com.github.nghiatm.robotframeworkplugin.psi.RobotProjectData;
 import com.github.nghiatm.robotframeworkplugin.psi.util.LogUtil;
 import com.intellij.openapi.project.Project;
-import com.intellij.openapi.util.Pair;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
@@ -16,10 +15,11 @@ import com.jetbrains.python.psi.stubs.PyModuleNameIndex;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
-import java.util.stream.Collectors;
+
+import static com.github.nghiatm.robotframeworkplugin.psi.RobotProjectData.ResolutionCacheValue;
 
 /**
  * This handles finding Robot files or python classes/files.
@@ -28,9 +28,7 @@ import java.util.stream.Collectors;
  * @since 2014-06-28
  */
 public class RobotFileManager {
-//    put CACHE into RobotProjectData, avoid project disposed exception when switch between project
-//    private static final Map<String, PsiElement> FILE_CACHE = new HashMap<String, PsiElement>();
-//    private static final MultiMap<PsiElement, String> FILE_NAMES = MultiMap.createSet();
+    private static final String FILE_LOOKUP_PREFIX = "file:";
 
     private RobotFileManager() {
     }
@@ -49,88 +47,77 @@ public class RobotFileManager {
     @Nullable
     public static PsiElement findRobot(@Nullable String resource, @NotNull Project project,
                                        @NotNull PsiElement originalElement) {
-        LogUtil.debug("Start findRobot: "+ resource, "RobotFileManager", "findRobot", project);
+        LogUtil.debug("Start findRobot: " + resource, "RobotFileManager", "findRobot", project);
         if (resource == null) {
             return null;
         }
         resource = replacePredefinedVariables(resource, project);
         String[] file = getFilename(resource, "");
-        String path = file[0];
-        if(!path.startsWith("/") && !path.startsWith(".") && !path.contains(":/")){
-            path="./"+path;
-        }
-        if (path.contains("./")) {
-            // contains a relative path
-            VirtualFile workingDir = originalElement.getContainingFile().getOriginalFile().getVirtualFile().getParent();
-            if (workingDir == null) workingDir = originalElement.getContainingFile().getVirtualFile().getParent();
-            if (workingDir != null) {
-                VirtualFile relativePath = workingDir.findFileByRelativePath(path);
-                if (relativePath != null && relativePath.isDirectory() && relativePath.getCanonicalPath() != null) {
-                    debug(resource, "changing relative path to: " + relativePath.getCanonicalPath(), project);
-                    path = relativePath.getCanonicalPath();
-                    if (!path.endsWith("/")) {
-                        path += "/";
-                    }
-                }
-            }
-        }
+        String path = normalizeSearchPath(file[0], originalElement, resource, project);
 
-        PsiElement result = getFromCache(path+file[1], project);
-            if (result != null) {
-            LogUtil.debug("Found ["+resource+"] in cache: "+ result.getContainingFile().getOriginalFile().getVirtualFile().getCanonicalPath(), "RobotFileManager", "findRobot", project);
+        PsiElement result = getFromCache(path + file[1], project);
+        if (result != null) {
+            LogUtil.debug("Found [" + resource + "] in cache: " + result.getContainingFile().getOriginalFile().getVirtualFile().getCanonicalPath(), "RobotFileManager", "findRobot", project);
             return result;
         }
 
-        debug(resource, "Attempting global search (keywords)", project);
-        result = findGlobalFile(resource, path, file[1], project, originalElement);
-
-        if(result == null){
-            result = findWithPythonPath(resource, project, originalElement, result, file);
+        debug(resource, "Attempting project search (keywords)", project);
+        result = findProjectFile(resource, path, file[1], project, originalElement);
+        if (result == null) {
+            debug(resource, "Attempting global search (keywords)", project);
+            result = findGlobalFile(resource, path, file[1], project, originalElement);
+        }
+        if (result == null) {
+            result = findWithPythonPath(resource, project, originalElement, file);
         }
 
-        if(result!= null){
-            LogUtil.debug("Found: "+ result, "RobotFileManager", "findRobot", project);
+        if (result != null) {
+            LogUtil.debug("Found: " + result, "RobotFileManager", "findRobot", project);
             addToCache(result, result.getContainingFile().getOriginalFile().getVirtualFile().getCanonicalPath());
         }
         return result;
     }
 
     @Nullable
-    private static PsiElement findWithPythonPath(@NotNull String resource, @NotNull Project project, @NotNull PsiElement originalElement, PsiElement result, String[] file) {
-        if(!file[0].startsWith("/") && !file[0].contains(":/")){
-            String[] pythonPaths = RobotOptionsProvider.getInstance().getPythonPath().split(";");
-            for(String pythonPath : pythonPaths){
-                String pythonSourcePath = pythonPath;
-
-                if(!file[0].trim().isEmpty()){
-                    String addPath = file[0].replace(".", "");
-                    if(!pythonPath.endsWith("/") && !addPath.startsWith("/")){
-                        pythonSourcePath = pythonSourcePath.concat("/");
-                    }
-                    pythonSourcePath = pythonSourcePath.concat(addPath);
-                }
-                if(!pythonSourcePath.endsWith("/")){
+    private static PsiElement findWithPythonPath(@NotNull String resource, @NotNull Project project,
+                                                 @NotNull PsiElement originalElement, String[] file) {
+        if (file[0].startsWith("/") || file[0].contains(":/")) {
+            return null;
+        }
+        for (String pythonPath : RobotOptionsProvider.getInstance().getPythonPath().split(";")) {
+            if (pythonPath == null || pythonPath.isBlank()) {
+                continue;
+            }
+            String pythonSourcePath = pythonPath;
+            if (!file[0].trim().isEmpty()) {
+                String addPath = file[0].replace(".", "");
+                if (!pythonPath.endsWith("/") && !addPath.startsWith("/")) {
                     pythonSourcePath = pythonSourcePath.concat("/");
                 }
-                result = findGlobalFile(resource, pythonSourcePath, file[1], project, originalElement);
-                if (result != null) break;
+                pythonSourcePath = pythonSourcePath.concat(addPath);
             }
-
+            if (!pythonSourcePath.endsWith("/")) {
+                pythonSourcePath = pythonSourcePath.concat("/");
+            }
+            PsiElement result = findGlobalFile(resource, pythonSourcePath, file[1], project, originalElement);
+            if (result != null) {
+                return result;
+            }
         }
-        return result;
+        return null;
     }
 
-    private static String replacePredefinedVariables(String target, Project project){
+    private static String replacePredefinedVariables(String target, Project project) {
         for (Map.Entry<String, String> entry : RobotOptionsProvider.getInstance(project).getReplacementVariables().entrySet()) {
-            target = target.replaceAll("([$@%&]\\{"+entry.getKey()+"+)}", entry.getValue());
+            target = target.replaceAll("([$@%&]\\{" + entry.getKey() + "+)}", entry.getValue());
         }
         return target;
     }
 
     @Nullable
     public static PsiElement findOtherFiles(@Nullable String library, @NotNull Project project,
-                                        @NotNull PsiElement originalElement) {
-        LogUtil.debug("Start findOtherFiles: "+ library, "RobotFileManager", "findOtherFiles", project);
+                                            @NotNull PsiElement originalElement) {
+        LogUtil.debug("Start findOtherFiles: " + library, "RobotFileManager", "findOtherFiles", project);
         if (library == null) {
             return null;
         }
@@ -138,46 +125,41 @@ public class RobotFileManager {
 
         PsiElement result = getFromCache(library, project);
         if (result != null) {
-            LogUtil.debug("Found from cached: "+ result, "RobotFileManager", "findPython", project);
+            LogUtil.debug("Found from cached: " + result, "RobotFileManager", "findPython", project);
             return result;
         }
 
         String[] file = getFilename(library, "");
-        // search project scope
         debug(library, "Attempting project search (python)", project);
         result = findProjectFile(library, file[0], file[1], project, originalElement);
-
-        if (result == null){
-            // search global scope... this can get messy
+        if (result == null) {
             debug(library, "Attempting global search (python)", project);
             result = findGlobalFile(library, file[0], file[1], project, originalElement);
         }
-
-        if (result == null){
-            //find with pythonpath
-            result = findWithPythonPath(library, project, originalElement, result, file);
+        if (result == null) {
+            result = findWithPythonPath(library, project, originalElement, file);
         }
 
         if (result != null) {
             addToCache(result, library);
-            return result;
         }
-        return null;
+        return result;
     }
 
     @Nullable
     public static PsiElement findPython(@Nullable String library, @NotNull Project project,
                                         @NotNull PsiElement originalElement) {
-        LogUtil.debug("Start findPython: "+ library, "RobotFileManager", "findPython", project);
+        LogUtil.debug("Start findPython: " + library, "RobotFileManager", "findPython", project);
         if (library == null) {
             return null;
         }
         library = replacePredefinedVariables(library, project);
         PsiElement result = getFromCache(library, project);
         if (result != null) {
-            LogUtil.debug("Found from cached: "+ result, "RobotFileManager", "findPython", project);
+            LogUtil.debug("Found from cached: " + result, "RobotFileManager", "findPython", project);
             return result;
         }
+
         debug(library, "Attempting class search (python)", project);
         result = PythonResolver.findClass(library, project);
         if (result != null) {
@@ -185,20 +167,18 @@ public class RobotFileManager {
             return result;
         }
 
-        debug(library, "Attemping module search", project);
+        debug(library, "Attempting module search", project);
         List<PyFile> results = PyModuleNameIndex.find(library, project, true);
-        if (! results.isEmpty()) {
+        if (!results.isEmpty()) {
             result = results.get(0);
             addToCache(result, library);
             return result;
         }
 
-        // only chop .py at the end
         String mod = library.replaceAll("\\.py$", "");
-        // if mod contain "/", then "." is most probably part of pathname, not to be replaced with "/"
-        if (! mod.contains("/"))
+        if (!mod.contains("/")) {
             mod = mod.replaceAll("\\.", "\\/");
-
+        }
         while (mod.contains("//")) {
             mod = mod.replace("//", "/");
         }
@@ -207,109 +187,104 @@ public class RobotFileManager {
         }
 
         String[] file = getFilename(mod, ".py");
-        // search project scope
         debug(library, "Attempting project search (python)", project);
         result = findProjectFile(library, file[0], file[1], project, originalElement);
-
-        if (result == null){
-            // search global scope... this can get messy
+        if (result == null) {
             debug(library, "Attempting global search (python)", project);
             result = findGlobalFile(library, file[0], file[1], project, originalElement);
         }
-
-        if (result == null){
-            // search python path
-            result = findWithPythonPath(library, project, originalElement, result, file);
+        if (result == null) {
+            result = findWithPythonPath(library, project, originalElement, file);
         }
 
         if (result != null) {
             addToCache(result, library);
-            return result;
         }
-
-        return null;
+        return result;
     }
 
     @Nullable
     private static PsiFile findProjectFile(@NotNull String original, @NotNull String path, @NotNull String fileName,
                                            @NotNull Project project, @NotNull PsiElement originalElement) {
-        return findFile(original, path, fileName, project, ProjectScope.getContentScope(project), originalElement);
+        return findFile(original, path, fileName, project, ProjectScope.getContentScope(project), originalElement, "project");
     }
 
     @Nullable
     private static PsiFile findGlobalFile(@NotNull String original, @NotNull String path, @NotNull String fileName,
                                           @NotNull Project project, @NotNull PsiElement originalElement) {
-        return findFile(original, path, fileName, project, GlobalSearchScope.allScope(project), originalElement);
+        return findFile(original, path, fileName, project, GlobalSearchScope.allScope(project), originalElement, "global");
     }
 
     @Nullable
     private static PsiFile findFile(@NotNull String original, @NotNull String path, @NotNull String fileName,
                                     @NotNull Project project, @NotNull GlobalSearchScope search,
-                                    @NotNull PsiElement originalElement) {
+                                    @NotNull PsiElement originalElement, @NotNull String scopeKind) {
         debug(original, "path::" + path, project);
         debug(original, "file::" + fileName, project);
 
-        if (path.contains("./")) {
-            // contains a relative path
+        String normalizedPath = normalizeSearchPath(path, originalElement, original, project);
+        String targetPath = normalizedPath + fileName;
+        String cacheKey = buildLookupCacheKey(project, scopeKind, targetPath);
+        RobotProjectData projectData = RobotProjectData.getInstance(project);
+        ResolutionCacheValue cachedResult = projectData.getResolutionFromCache(cacheKey);
+        if (cachedResult.isPresent()) {
+            PsiElement cachedElement = cachedResult.getElement();
+            return cachedElement instanceof PsiFile ? (PsiFile) cachedElement : null;
+        }
+
+        for (PsiFile candidate : FilenameIndex.getFilesByName(project, fileName, search)) {
+            String canonicalPath = candidate.getOriginalFile().getVirtualFile().getCanonicalPath();
+            if (targetPath.equals(canonicalPath)) {
+                debug(original, "matched: " + canonicalPath, project);
+                projectData.cacheResolution(cacheKey, candidate);
+                return candidate;
+            }
+        }
+
+        debug(original, "no acceptable matches", project);
+        projectData.cacheResolution(cacheKey, null);
+        return null;
+    }
+
+    @NotNull
+    private static String normalizeSearchPath(@NotNull String path, @NotNull PsiElement originalElement,
+                                              @NotNull String original, @NotNull Project project) {
+        String result = path;
+        if (!result.startsWith("/") && !result.startsWith(".") && !result.contains(":/")) {
+            result = "./" + result;
+        }
+        if (result.contains("./")) {
             VirtualFile workingDir = originalElement.getContainingFile().getOriginalFile().getVirtualFile().getParent();
-            if (workingDir == null) workingDir = originalElement.getContainingFile().getVirtualFile().getParent();
+            if (workingDir == null) {
+                workingDir = originalElement.getContainingFile().getVirtualFile().getParent();
+            }
             if (workingDir != null) {
-                VirtualFile relativePath = workingDir.findFileByRelativePath(path);
+                VirtualFile relativePath = workingDir.findFileByRelativePath(result);
                 if (relativePath != null && relativePath.isDirectory() && relativePath.getCanonicalPath() != null) {
                     debug(original, "changing relative path to: " + relativePath.getCanonicalPath(), project);
-                    path = relativePath.getCanonicalPath();
-                    if (!path.endsWith("/")) {
-                        path += "/";
-                    }
+                    result = relativePath.getCanonicalPath();
                 }
             }
         }
-
-        Map files = Arrays.stream(FilenameIndex.getFilesByName(project, fileName, search))
-                .map(f -> new Pair<String, PsiFile>(f.getOriginalFile().getVirtualFile().getCanonicalPath(), f))
-                .collect(Collectors.toMap(p->p.getFirst(), p-> p.getSecond(), (a, b) -> a));
-        StringBuilder builder = new StringBuilder();
-        builder.append(path);
-        builder.append(fileName);
-        //enhance: lookup using path mapping
-        LogUtil.debug("lookup path: "+ builder.toString(), "RobotFileManager", "findFile", project);
-        PsiFile result = (PsiFile) files.get(builder.toString());
-        if(result == null){
-            debug(original, "no acceptable matches", project);
-        }else{
-            debug(original, "matched: " + result.getOriginalFile().getVirtualFile().getCanonicalPath(), project);
+        if (!result.isEmpty() && !result.endsWith("/")) {
+            result += "/";
         }
-        return result;
+        return result.replace("${/}", "/");
     }
 
-    private static String arrayToString(PsiFile[] files) {
-        StringBuilder builder = new StringBuilder();
-        builder.append("[");
-        if (files != null) {
-            for (PsiFile file : files) {
-                builder.append(file.getOriginalFile().getVirtualFile().getCanonicalPath());
-                builder.append(";");
-            }
-        }
-        builder.append("]");
-        return builder.toString();
+    @NotNull
+    private static String buildLookupCacheKey(@NotNull Project project, @NotNull String scopeKind, @NotNull String targetPath) {
+        return projectData(project).buildScopedCacheKey(null,
+                FILE_LOOKUP_PREFIX + scopeKind + ":" + targetPath.toLowerCase(Locale.ROOT));
     }
 
-    private static boolean acceptablePath(@NotNull String path, @Nullable PsiFile file) {
-        if (file == null) {
-            return false;
-        }
-        String virtualFilePath = file.getOriginalFile().getVirtualFile().getCanonicalPath();
-        if (virtualFilePath == null) {
-            return false;
-        }
-        String filePath = new StringBuilder(virtualFilePath).reverse().toString();
-        return filePath.startsWith(path);
+    @NotNull
+    private static RobotProjectData projectData(@NotNull Project project) {
+        return RobotProjectData.getInstance(project);
     }
 
     @NotNull
     private static String[] getFilename(@NotNull String path, @NotNull String suffix) {
-        // support either / or ${/}
         String[] pathElements = path.split("(\\$\\{)?/(\\})?");
         String result;
         if (pathElements.length == 0) {
@@ -319,7 +294,7 @@ public class RobotFileManager {
         }
         String[] results = new String[2];
         results[0] = path.replace(result, "").replace("${/}", "/");
-        if (!result.toLowerCase().endsWith(suffix.toLowerCase())) {
+        if (!result.toLowerCase(Locale.ROOT).endsWith(suffix.toLowerCase(Locale.ROOT))) {
             result += suffix;
         }
         results[1] = result;
@@ -331,6 +306,5 @@ public class RobotFileManager {
             String message = String.format("[%s] %s", lookup, data);
             LogUtil.debug(message, "RobotFileManager", "Debug", project);
         }
-
     }
 }
