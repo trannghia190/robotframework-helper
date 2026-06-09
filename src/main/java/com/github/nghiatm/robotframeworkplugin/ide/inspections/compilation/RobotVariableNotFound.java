@@ -7,13 +7,17 @@ import com.github.nghiatm.robotframeworkplugin.psi.element.BracketSetting;
 import com.github.nghiatm.robotframeworkplugin.psi.element.KeywordStatement;
 import com.github.nghiatm.robotframeworkplugin.psi.element.Variable;
 import com.github.nghiatm.robotframeworkplugin.psi.util.RobotUtil;
+import com.intellij.codeInspection.LocalInspectionToolSession;
+import com.intellij.openapi.util.Key;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiReference;
 import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -22,6 +26,9 @@ import java.util.regex.Pattern;
  * @since 2014-06-18
  */
 public class RobotVariableNotFound extends SimpleRobotInspection {
+
+    private static final Pattern SYSTEM_ENV_VARIABLE_PATTERN = Pattern.compile("%\\{(.*)\\}");
+    private static final Key<Set<String>> VARIABLE_RESOLVE_CACHE_KEY = Key.create("RobotVariableNotFound.ResolveCache");
 
     @Nls
     @NotNull
@@ -32,7 +39,11 @@ public class RobotVariableNotFound extends SimpleRobotInspection {
 
     @Override
     public boolean skip(PsiElement element) {
-        String systemEnvVariablePattern = "%\\{(.*)\\}";
+        return skip(element, false, null);
+    }
+
+    @Override
+    public boolean skip(PsiElement element, boolean isOnTheFly, LocalInspectionToolSession session) {
         if (!(element instanceof Variable)) {
             return true;
         }
@@ -46,8 +57,7 @@ public class RobotVariableNotFound extends SimpleRobotInspection {
             } catch (Exception ignored) {
             }
 
-            Pattern variablePattern = Pattern.compile(systemEnvVariablePattern);
-            Matcher matcher = variablePattern.matcher(element.getText().trim());
+            Matcher matcher = SYSTEM_ENV_VARIABLE_PATTERN.matcher(element.getText().trim());
             if (matcher.find()) {
                 String variableName = matcher.group(1);
                 if (StringUtils.isNotEmpty(variableName) && StringUtils.isNotEmpty(System.getenv(variableName))) {
@@ -74,8 +84,27 @@ public class RobotVariableNotFound extends SimpleRobotInspection {
             }
         }
 
+        String cacheKey = variable.getPresentableText();
+        Set<String> sessionCache = null;
+        if (isOnTheFly && session != null) {
+            sessionCache = session.getUserData(VARIABLE_RESOLVE_CACHE_KEY);
+            if (sessionCache == null) {
+                sessionCache = new HashSet<>();
+                session.putUserData(VARIABLE_RESOLVE_CACHE_KEY, sessionCache);
+            }
+            if (sessionCache.contains(cacheKey)) {
+                return true;
+            }
+        }
+
         PsiReference reference = element.getReference();
-        return reference != null && reference.resolve() != null;
+        if (reference != null && reference.resolve() != null) {
+            if (sessionCache != null) {
+                sessionCache.add(cacheKey);
+            }
+            return true;
+        }
+        return false;
     }
 
     @Override

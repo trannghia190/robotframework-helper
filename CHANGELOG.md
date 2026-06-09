@@ -1,3 +1,7 @@
+## [1.2.9.2]
+### Changed
+- Optimize caching performance
+
 ## [1.2.9.1]
 ### Changed
 - Optimize caching performance

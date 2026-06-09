@@ -3,11 +3,15 @@ package com.github.nghiatm.robotframeworkplugin.ide.inspections.compilation;
 import com.github.nghiatm.robotframeworkplugin.RobotBundle;
 import com.github.nghiatm.robotframeworkplugin.ide.inspections.SimpleRobotInspection;
 import com.github.nghiatm.robotframeworkplugin.psi.element.KeywordInvokable;
+import com.intellij.codeInspection.LocalInspectionToolSession;
+import com.intellij.openapi.util.Key;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiReference;
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.HashSet;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
@@ -15,6 +19,8 @@ import java.util.regex.Pattern;
  * @since 2014-06-07
  */
 public class RobotKeywordNotFound extends SimpleRobotInspection {
+
+    private static final Key<Set<String>> KEYWORD_RESOLVE_CACHE_KEY = Key.create("RobotKeywordNotFound.ResolveCache");
 
     @Nls
     @NotNull
@@ -27,26 +33,41 @@ public class RobotKeywordNotFound extends SimpleRobotInspection {
 
     @Override
     public boolean skip(PsiElement element) {
-        if (element instanceof KeywordInvokable) {
-            PsiReference reference = element.getReference();
-            if (reference != null && reference.resolve() != null) {
-                return true;
-            }
+        return skip(element, false, null);
+    }
 
-            String text = ((KeywordInvokable) element).getPresentableText();
-            if (SKIP_PATTERN.matcher(text).matches())
-                return true;
-//            if (text.startsWith(":")) {
-//                // TODO: for loops
-//                return true;
-//            } else if (text.startsWith("\\")) {
-//                // TODO: for loops
-//                return true;
-//            }
-            return false;
-        } else {
+    @Override
+    public boolean skip(PsiElement element, boolean isOnTheFly, LocalInspectionToolSession session) {
+        if (!(element instanceof KeywordInvokable)) {
             return true;
         }
+
+        String text = ((KeywordInvokable) element).getPresentableText();
+        if (SKIP_PATTERN.matcher(text).matches()) {
+            return true;
+        }
+
+        Set<String> sessionCache = null;
+        if (isOnTheFly && session != null) {
+            sessionCache = session.getUserData(KEYWORD_RESOLVE_CACHE_KEY);
+            if (sessionCache == null) {
+                sessionCache = new HashSet<>();
+                session.putUserData(KEYWORD_RESOLVE_CACHE_KEY, sessionCache);
+            }
+            if (sessionCache.contains(text)) {
+                return true;
+            }
+        }
+
+        PsiReference reference = element.getReference();
+        if (reference != null && reference.resolve() != null) {
+            if (sessionCache != null) {
+                sessionCache.add(text);
+            }
+            return true;
+        }
+
+        return false;
     }
 
     @Override

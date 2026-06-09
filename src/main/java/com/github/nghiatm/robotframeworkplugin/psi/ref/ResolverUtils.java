@@ -13,6 +13,7 @@ import com.github.nghiatm.robotframeworkplugin.psi.element.KeywordInvokable;
 import com.github.nghiatm.robotframeworkplugin.psi.element.KeywordStatement;
 import com.github.nghiatm.robotframeworkplugin.psi.element.RobotFile;
 import com.github.nghiatm.robotframeworkplugin.psi.element.VariableDefinition;
+import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.LocalFileSystem;
 import com.intellij.openapi.vfs.VirtualFile;
@@ -27,10 +28,13 @@ import org.jetbrains.annotations.Nullable;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -103,16 +107,18 @@ public class ResolverUtils {
 
     private static PsiElement doResolveKeyword(Project project, String keywordText, Set<RobotFile> robotFiles, boolean isIncludeBuiltin) {
         Set<KeywordFile> importFiles = new HashSet<>();
+        boolean includeTransitive = RobotOptionsProvider.getInstance().allowTransitiveImports();
         for (RobotFile robotFile : robotFiles) {
+            ProgressManager.checkCanceled();
             Optional<DefinedKeyword> match = robotFile.getDefinedKeyword(keywordText);
             if (match.isPresent()) {
                 return match.get().reference();
             }
 
-            boolean includeTransitive = RobotOptionsProvider.getInstance().allowTransitiveImports();
             importFiles.addAll(robotFile.getImportedFiles(includeTransitive, isIncludeBuiltin));
         }
         for (KeywordFile imported : importFiles) {
+            ProgressManager.checkCanceled();
             if (imported.getImportType() == ImportType.RESOURCE || imported.getImportType() == ImportType.LIBRARY) {
                 Optional<DefinedKeyword> match = imported.getDefinedKeyword(keywordText);
                 if (match.isPresent()) {
@@ -188,6 +194,7 @@ public class ResolverUtils {
 
     private static void getAllFiles(Project project, VirtualFile folder, List<RobotFile> fileList) {
         for (VirtualFile file : folder.getChildren()) {
+            ProgressManager.checkCanceled();
             if (file.isDirectory()) {
                 continue;
             }
@@ -206,7 +213,8 @@ public class ResolverUtils {
             return null;
         }
         RobotFile robotFile = (RobotFile) file;
-        for (DefinedVariable variable : robotFile.getDefinedVariables()) {
+        Collection<DefinedVariable> definedVariables = robotFile.getDefinedVariables();
+        for (DefinedVariable variable : definedVariables) {
             if (variable.matches(variableText)) {
                 return variable.reference();
             }
@@ -214,7 +222,7 @@ public class ResolverUtils {
         Matcher m = VARIABLE_BASENAME.matcher(variableText);
         if (m.matches()) {
             String baseName = m.group(1) + "}";
-            for (DefinedVariable variable : robotFile.getDefinedVariables()) {
+            for (DefinedVariable variable : definedVariables) {
                 if (variable.matches(baseName)) {
                     return variable.reference();
                 }
@@ -275,30 +283,41 @@ public class ResolverUtils {
 
     @Nullable
     private static PsiElement walkKeyword(@Nullable KeywordStatement statement, String text) {
-        return walkKeyword(statement, text, new HashSet<>(), 0);
+        return walkKeyword(statement, text, new HashSet<>(), new HashMap<>(), 0);
     }
 
     @Nullable
     private static PsiElement walkKeyword(@Nullable KeywordStatement statement, String text,
-                                          Set<PsiElement> visitedKeywords, int depth) {
+                                          Set<PsiElement> visitedKeywords,
+                                          Map<PsiElement, PsiElement> memo, int depth) {
         if (statement == null || depth > MAX_KEYWORD_WALK_DEPTH) {
             return null;
         }
+        ProgressManager.checkCanceled();
+        if (memo.containsKey(statement)) {
+            return memo.get(statement);
+        }
+
         DefinedVariable variable = statement.getGlobalVariable();
         if (variable != null && variable.matches(text)) {
-            return variable.reference();
+            PsiElement res = variable.reference();
+            memo.put(statement, res);
+            return res;
         }
 
         KeywordInvokable invokable = statement.getInvokable();
         if (invokable == null) {
+            memo.put(statement, null);
             return null;
         }
         PsiReference reference = invokable.getReference();
         if (reference == null) {
+            memo.put(statement, null);
             return null;
         }
         PsiElement resolved = reference.resolve();
         if (!(resolved instanceof KeywordDefinition) || !visitedKeywords.add(resolved)) {
+            memo.put(statement, null);
             return null;
         }
 
@@ -306,12 +325,14 @@ public class ResolverUtils {
         for (int i = keywords.size() - 1; i >= 0; i--) {
             PsiElement parent = keywords.get(i).getParent();
             if (parent instanceof KeywordStatement) {
-                PsiElement result = walkKeyword((KeywordStatement) parent, text, visitedKeywords, depth + 1);
+                PsiElement result = walkKeyword((KeywordStatement) parent, text, visitedKeywords, memo, depth + 1);
                 if (result != null) {
+                    memo.put(statement, result);
                     return result;
                 }
             }
         }
+        memo.put(statement, null);
         return null;
     }
 }

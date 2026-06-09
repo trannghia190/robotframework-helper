@@ -1,10 +1,10 @@
 package com.github.nghiatm.robotframeworkplugin.ide.inspections;
 
+import com.github.nghiatm.robotframeworkplugin.RobotBundle;
 import com.intellij.codeInspection.LocalInspectionTool;
 import com.intellij.codeInspection.LocalInspectionToolSession;
 import com.intellij.codeInspection.ProblemsHolder;
 import com.intellij.psi.PsiElementVisitor;
-import com.github.nghiatm.robotframeworkplugin.RobotBundle;
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
 
@@ -40,6 +40,6 @@ public abstract class SimpleRobotInspection extends LocalInspectionTool implemen
     public PsiElementVisitor buildVisitor(@NotNull ProblemsHolder holder,
                                           boolean isOnTheFly,
                                           @NotNull LocalInspectionToolSession session) {
-        return new SimpleInspectionVisitor(holder, this);
+        return new SimpleInspectionVisitor(holder, this, isOnTheFly, session);
     }
 }

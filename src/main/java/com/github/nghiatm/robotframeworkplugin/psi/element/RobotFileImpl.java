@@ -12,7 +12,6 @@ import com.github.nghiatm.robotframeworkplugin.psi.util.PerformanceCollector;
 import com.github.nghiatm.robotframeworkplugin.psi.util.PerformanceEntity;
 import com.github.nghiatm.robotframeworkplugin.psi.util.ReservedVariable;
 import com.intellij.extapi.psi.PsiFileBase;
-import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.fileTypes.FileType;
 import com.intellij.psi.FileViewProvider;
 import com.intellij.psi.PsiElement;
@@ -23,12 +22,11 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Optional;
-import java.util.WeakHashMap;
-import java.util.concurrent.CompletableFuture;
 
 import static com.github.nghiatm.robotframeworkplugin.psi.element.HeadingImpl.ROBOT_BUILT_IN;
 
@@ -38,8 +36,8 @@ import static com.github.nghiatm.robotframeworkplugin.psi.element.HeadingImpl.RO
 public class RobotFileImpl extends PsiFileBase implements RobotFile, KeywordFile, PerformanceEntity {
 
     private Collection<Heading> headings;
-    private Map<String, DefinedKeyword> cachedDefinedKeywords = new WeakHashMap<>();
-    private Map<String, Object> cachedUnDefinedKeywords = new WeakHashMap<>();
+    private final Map<String, DefinedKeyword> cachedDefinedKeywords = new HashMap<>();
+    private final Map<String, Object> cachedUnDefinedKeywords = new HashMap<>();
 
     public RobotFileImpl(FileViewProvider viewProvider) {
         super(viewProvider, RobotLanguage.INSTANCE);
@@ -110,11 +108,9 @@ public class RobotFileImpl extends PsiFileBase implements RobotFile, KeywordFile
     }
 
     private void updateCachedDefinedKeywords(Collection<DefinedKeyword> keywords){
-        CompletableFuture.runAsync(() -> ReadAction.run(() -> {
-            for (DefinedKeyword keyword : keywords) {
-                cachedDefinedKeywords.put(keyword.getKeywordName(), keyword);
-            }
-        }));
+        for (DefinedKeyword keyword : keywords) {
+            cachedDefinedKeywords.put(keyword.getKeywordName(), keyword);
+        }
     }
 
     @Override
