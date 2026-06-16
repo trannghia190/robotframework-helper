@@ -43,6 +43,13 @@ public class RobotDebugServer {
     private Socket clientSocket;
     private PrintWriter out;
     private BufferedReader in;
+    /**
+     * The pydevd channel's port — picked up by the RF subprocess and used
+     * to connect back to {@link com.github.nghiatm.robotframeworkplugin.ide.execution.debugpy.PydevdClient}.
+     * We don't bind it here; the PydevdClient owns the ServerSocket on
+     * that port to avoid a brief window where nothing is listening.
+     */
+    private int pydevdPort = -1;
 
     /** Called when the listener sends STOPPED:<file>:<line>. */
     private BiConsumer<String, Integer> onStopped;
@@ -67,6 +74,23 @@ public class RobotDebugServer {
 
     public int getPort() {
         return serverSocket.getLocalPort();
+    }
+
+    /**
+     * Records the port that {@link com.github.nghiatm.robotframeworkplugin.ide.execution.debugpy.PydevdClient}
+     * has chosen to listen on. The port is allocated by the caller
+     * (typically the runner) which then hands the actual {@code ServerSocket}
+     * to the PydevdClient. We just track the number so the rest of the
+     * flow (e.g. for diagnostics) can read it.
+     */
+    public synchronized void setPydevdPort(int port) {
+        this.pydevdPort = port;
+    }
+
+    /** Returns the pydevd port previously set by {@link #setPydevdPort(int)},
+     *  or -1 if the channel is not in use. */
+    public synchronized int getPydevdPort() {
+        return pydevdPort;
     }
 
     public void setOnStopped(BiConsumer<String, Integer> handler) {
@@ -214,5 +238,7 @@ public class RobotDebugServer {
         try { if (in  != null) in.close();  } catch (Exception ignored) {}
         try { if (clientSocket  != null) clientSocket.close();  } catch (Exception ignored) {}
         try { if (serverSocket  != null) serverSocket.close();  } catch (Exception ignored) {}
+        // The pydevd listener socket is owned by PydevdClient — its close()
+        // will release it. Nothing to do here.
     }
 }

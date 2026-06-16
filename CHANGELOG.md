@@ -1,3 +1,7 @@
+## [1.2.10]
+### Added
+- Support debug mode with both .robot and .py file
+
 ## [1.2.9.2]
 ### Changed
 - Optimize caching performance

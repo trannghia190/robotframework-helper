@@ -153,6 +153,8 @@
                 implementation="com.github.nghiatm.robotframeworkplugin.ide.execution.breakpoint.RobotLineBreakpointType"/>
         <xdebugger.breakpointType
                 implementation="com.github.nghiatm.robotframeworkplugin.ide.execution.breakpoint.RobotExceptionBreakpointType"/>
+        <xdebugger.breakpointType
+                implementation="com.github.nghiatm.robotframeworkplugin.ide.execution.breakpoint.PythonLineBreakpointType"/>
 
         <notificationGroup id="robotframework.helper.debug"
                            displayType="NONE"

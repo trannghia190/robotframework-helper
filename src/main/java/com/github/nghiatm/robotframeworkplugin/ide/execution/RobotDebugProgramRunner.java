@@ -52,8 +52,25 @@ public class RobotDebugProgramRunner extends AsyncProgramRunner<RunnerSettings> 
         }
         int port = server.getPort();
 
+        // Pre-bind a ServerSocket for the Python (pydevd) channel so the
+        // subprocess can connect to a known port from the very first byte.
+        // We don't accept() here — RoboDebuggerProcess will hand the socket
+        // to PydevdClient which accepts on its own thread.
+        int pydevdPort = -1;
+        final java.net.ServerSocket[] pydevdSockHolder = new java.net.ServerSocket[1];
+        try {
+            pydevdSockHolder[0] = new java.net.ServerSocket(0, 0, java.net.InetAddress.getByName("127.0.0.1"));
+            pydevdPort = pydevdSockHolder[0].getLocalPort();
+            server.setPydevdPort(pydevdPort);
+        } catch (Exception e) {
+            pydevdPort = -1;  // Python debug disabled; fall back to plain flow
+        }
+        final java.net.ServerSocket pydevdSock = pydevdSockHolder[0];
+        final int finalPydevdPort = pydevdPort;
+
         // Tell the run profile to inject the listener at the chosen port
         robotState.setDebugPort(port);
+        robotState.setPydevdPort(finalPydevdPort);
 
         // Start the robot process now (the server socket is already bound at OS level,
         // so the listener can connect even before Java calls accept()).
@@ -68,7 +85,7 @@ public class RobotDebugProgramRunner extends AsyncProgramRunner<RunnerSettings> 
                     public @NotNull XDebugProcess start(@NotNull XDebugSession xDebugSession) throws ExecutionException {
                         // Wire the real process handler into the debug process so the
                         // session can track termination and show console output.
-                        return new RoboDebuggerProcess(xDebugSession, server, processHandler);
+                        return new RoboDebuggerProcess(xDebugSession, server, processHandler, pydevdSock);
                     }
                 });
 

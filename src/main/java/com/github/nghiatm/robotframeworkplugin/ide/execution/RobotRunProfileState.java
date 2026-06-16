@@ -1,6 +1,7 @@
 package com.github.nghiatm.robotframeworkplugin.ide.execution;
 
 import com.github.nghiatm.robotframeworkplugin.ide.config.RobotOptionsProvider;
+import com.github.nghiatm.robotframeworkplugin.ide.execution.debugpy.PydevdFilesExtractor;
 import com.intellij.execution.CantRunException;
 import com.intellij.execution.DefaultExecutionResult;
 import com.intellij.execution.ExecutionException;
@@ -31,6 +32,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -45,6 +47,8 @@ public class RobotRunProfileState extends CommandLineState implements ProcessLis
     private final ExecutionEnvironment environment;
     /** Set by RobotDebugProgramRunner before startProcess() when in debug mode. */
     private int debugPort = -1;
+    /** Set by RobotDebugProgramRunner when the Python (pydevd) channel is enabled. */
+    private int pydevdPort = -1;
 
     public RobotRunProfileState(RobotRunConfiguration config, ExecutionEnvironment environment) {
         super(environment);
@@ -54,6 +58,10 @@ public class RobotRunProfileState extends CommandLineState implements ProcessLis
 
     public void setDebugPort(int port) {
         this.debugPort = port;
+    }
+
+    public void setPydevdPort(int port) {
+        this.pydevdPort = port;
     }
 
     // ── process building ──────────────────────────────────────────────────────
@@ -84,12 +92,32 @@ public class RobotRunProfileState extends CommandLineState implements ProcessLis
         String pythonExe = sdk.getHomePath();
         RobotOptionsProvider options = RobotOptionsProvider.getInstance();
 
+        // If Python (pydevd) debug is enabled, extract the pydevd files from
+        // the bundled JetBrains Python plugin. If the plugin is not installed
+        // we silently skip — the user will get pure RF keyword-level debug.
+        @Nullable Path pydevdDir = (pydevdPort > 0) ? PydevdFilesExtractor.extract() : null;
+
         List<String> cmd = new ArrayList<>();
         cmd.add(pythonExe);
-        cmd.add("-m");
+
         String module = (config.scriptModule != null && !config.scriptModule.isEmpty())
                 ? config.scriptModule : "robot.run";
-        cmd.add(module);
+
+        if (pydevdDir != null && pydevdPort > 0) {
+            // Wrap as: python <pydevdDir>/rf_pydevd_wrapper.py <pyPort> -m robot.run ...
+            // The wrapper attaches the bundled pydevd_pycharm debugger and then
+            // re-execs the rest of the command via runpy.run_module. This avoids
+            // the pydevd CLI's "--file" limitation (which can only take one
+            // single file path and would otherwise drop the --listener and all
+            // the robot options).
+            cmd.add(pydevdDir.resolve("rf_pydevd_wrapper.py").toString());
+            cmd.add(Integer.toString(pydevdPort));
+            cmd.add("-m");
+            cmd.add(module);
+        } else {
+            cmd.add("-m");
+            cmd.add(module);
+        }
 
         if (debugPort > 0) {
             // Inject the bundled listener for debug mode
@@ -166,6 +194,16 @@ public class RobotRunProfileState extends CommandLineState implements ProcessLis
         // use project base dir as working dir so relative paths work
         String basePath = project.getBasePath();
         if (basePath != null) commandLine.setWorkDirectory(basePath);
+
+        // If we extracted pydevd files, prepend their path to PYTHONPATH so
+        // `import pydevd` (and friends) resolves inside the robot process.
+        if (pydevdDir != null) {
+            Map<String, String> env = commandLine.getEnvironment();
+            String current = env.get("PYTHONPATH");
+            String separator = java.io.File.pathSeparator;
+            env.put("PYTHONPATH", pydevdDir.toString() + (current != null ? separator + current : ""));
+            env.put("PYDEV_DEBUG", "True");
+        }
 
         return commandLine;
     }
