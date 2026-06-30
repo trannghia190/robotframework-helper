@@ -1,3 +1,9 @@
 .gradle
 .idea
+.codegraph
+.github
+.fastRequest
+.claude
+.git
+__pycache__
 build

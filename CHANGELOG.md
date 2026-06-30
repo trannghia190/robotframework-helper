@@ -1,6 +1,8 @@
 ## [1.2.10]
 ### Added
 - Support debug mode with both .robot and .py file
+### Fixed
+- Fix issue #21
 
 ## [1.2.9.2]
 ### Changed

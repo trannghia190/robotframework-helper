@@ -89,8 +89,9 @@ public class RobotRunProfileState extends CommandLineState implements ProcessLis
         Sdk sdk = getRobotPythonSdk(project);
         if (sdk == null) throw new CantRunException("No Python SDK configured for this project.");
 
-        String pythonExe = sdk.getHomePath();
         RobotOptionsProvider options = RobotOptionsProvider.getInstance();
+        RobotWslPathMapper pathMapper = RobotWslPathMapper.create(project, sdk);
+        String pythonExe = pathMapper.toRuntimePath(sdk.getHomePath());
 
         // If Python (pydevd) debug is enabled, extract the pydevd files from
         // the bundled JetBrains Python plugin. If the plugin is not installed
@@ -110,7 +111,7 @@ public class RobotRunProfileState extends CommandLineState implements ProcessLis
             // the pydevd CLI's "--file" limitation (which can only take one
             // single file path and would otherwise drop the --listener and all
             // the robot options).
-            cmd.add(pydevdDir.resolve("rf_pydevd_wrapper.py").toString());
+            cmd.add(pathMapper.toRuntimePath(pydevdDir.resolve("rf_pydevd_wrapper.py").toString()));
             cmd.add(Integer.toString(pydevdPort));
             cmd.add("-m");
             cmd.add(module);
@@ -123,7 +124,7 @@ public class RobotRunProfileState extends CommandLineState implements ProcessLis
             // Inject the bundled listener for debug mode
             String listenerPath = extractDebugListener();
             cmd.add("--listener");
-            cmd.add(listenerPath + ":" + debugPort);
+            cmd.add(pathMapper.toRuntimePath(listenerPath) + ":" + debugPort);
         }
 
         // color output
@@ -134,7 +135,7 @@ public class RobotRunProfileState extends CommandLineState implements ProcessLis
         String outputDir = options.getOutputDir();
         if (StringUtils.isNotBlank(outputDir)) {
             cmd.add("--outputdir");
-            cmd.add(outputDir);
+            cmd.add(pathMapper.toRuntimePath(outputDir));
         }
 
         // python paths
@@ -143,7 +144,7 @@ public class RobotRunProfileState extends CommandLineState implements ProcessLis
             for (String p : pythonPathStr.split(";")) {
                 if (StringUtils.isNotBlank(p)) {
                     cmd.add("--pythonpath");
-                    cmd.add(p.trim());
+                    cmd.add(pathMapper.toRuntimePath(p.trim()));
                 }
             }
         }
@@ -187,21 +188,22 @@ public class RobotRunProfileState extends CommandLineState implements ProcessLis
             throw new CantRunException("No test suite path configured. Please edit the run configuration.");
         }
         for (String path : suitePath.split("\n")) {
-            if (StringUtils.isNotBlank(path)) cmd.add(path.trim());
+            if (StringUtils.isNotBlank(path)) cmd.add(pathMapper.toRuntimePath(path.trim()));
         }
 
         GeneralCommandLine commandLine = new GeneralCommandLine(cmd);
         // use project base dir as working dir so relative paths work
         String basePath = project.getBasePath();
-        if (basePath != null) commandLine.setWorkDirectory(basePath);
+        if (basePath != null) commandLine.setWorkDirectory(pathMapper.toRuntimePath(basePath));
 
         // If we extracted pydevd files, prepend their path to PYTHONPATH so
         // `import pydevd` (and friends) resolves inside the robot process.
         if (pydevdDir != null) {
             Map<String, String> env = commandLine.getEnvironment();
             String current = env.get("PYTHONPATH");
-            String separator = java.io.File.pathSeparator;
-            env.put("PYTHONPATH", pydevdDir.toString() + (current != null ? separator + current : ""));
+            String separator = pathMapper.isEnabled() ? ":" : java.io.File.pathSeparator;
+            String pydevdPath = pathMapper.toRuntimePath(pydevdDir.toString());
+            env.put("PYTHONPATH", pydevdPath + (current != null ? separator + current : ""));
             env.put("PYDEV_DEBUG", "True");
         }
 

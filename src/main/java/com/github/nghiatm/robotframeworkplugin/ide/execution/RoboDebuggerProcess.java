@@ -69,6 +69,7 @@ public class RoboDebuggerProcess extends XDebugProcess {
     private final ProcessHandler processHandler;
     private final RobotLineBreakpointHandler breakpointHandler;
     private final PythonLineBreakpointHandler pyBreakpointHandler;
+    private final RobotWslPathMapper pathMapper;
 
     /** breakpointsByFile: file path → set of 0-based line numbers (IntelliJ convention) */
     private final Map<String, Set<Integer>> breakpointsByFile = new ConcurrentHashMap<>();
@@ -117,6 +118,7 @@ public class RoboDebuggerProcess extends XDebugProcess {
         this.server = server;
         this.processHandler = processHandler;
         this.pydevdListenerSocket = pydevdListenerSocket;
+        this.pathMapper = RobotWslPathMapper.create(session.getProject(), RobotRunProfileState.getRobotPythonSdk(session.getProject()));
         this.breakpointHandler = new RobotLineBreakpointHandler(this);
         this.pyBreakpointHandler = new PythonLineBreakpointHandler(this);
 
@@ -276,7 +278,33 @@ public class RoboDebuggerProcess extends XDebugProcess {
             path = new java.io.File(path).getCanonicalPath();
         } catch (Exception ignored) {
         }
+        path = normalizeRobotRuntimePath(path);
         return path + ":" + (position.getLine() + 1);
+    }
+
+    private @NotNull String normalizeRobotRuntimePath(@NotNull String idePath) {
+        String runtimePath = pathMapper.toRuntimePath(idePath);
+        return pathMapper.normalizeRuntimePath(runtimePath);
+    }
+
+    private @NotNull String mapRuntimePathToIde(@NotNull String runtimePath) {
+        String idePath = pathMapper.toIdePath(runtimePath);
+        return idePath != null ? idePath : runtimePath;
+    }
+
+    private @Nullable VirtualFile findIdeFileForRuntimePath(@NotNull String runtimePath) {
+        String idePath = mapRuntimePathToIde(runtimePath);
+        VirtualFile vf = LocalFileSystem.getInstance().findFileByPath(idePath);
+        if (vf == null) {
+            vf = LocalFileSystem.getInstance().refreshAndFindFileByPath(idePath);
+        }
+        if (vf == null && !idePath.equals(runtimePath)) {
+            vf = LocalFileSystem.getInstance().findFileByPath(runtimePath);
+            if (vf == null) {
+                vf = LocalFileSystem.getInstance().refreshAndFindFileByPath(runtimePath);
+            }
+        }
+        return vf;
     }
 
     // ── breakpoints ───────────────────────────────────────────────────────────
@@ -289,6 +317,7 @@ public class RoboDebuggerProcess extends XDebugProcess {
         try {
             path = new java.io.File(path).getCanonicalPath();
         } catch (Exception ignored) {}
+        path = normalizeRobotRuntimePath(path);
         int line = pos.getLine(); // 0-based
         LOG.info("Registering Robot breakpoint for session: " + path + ":" + (line + 1));
         breakpointsByFile.computeIfAbsent(path, k -> ConcurrentHashMap.newKeySet()).add(line);
@@ -302,6 +331,7 @@ public class RoboDebuggerProcess extends XDebugProcess {
         try {
             path = new java.io.File(path).getCanonicalPath();
         } catch (Exception ignored) {}
+        path = normalizeRobotRuntimePath(path);
         int line = pos.getLine();
         Set<Integer> lines = breakpointsByFile.get(path);
         if (lines != null) lines.remove(line);
@@ -312,19 +342,17 @@ public class RoboDebuggerProcess extends XDebugProcess {
 
     private void handleStopped(@NotNull String filePath, int lineNo1Based) {
         LOG.warn("handleStopped: filePath=" + filePath + " line=" + lineNo1Based);
-        VirtualFile vf = LocalFileSystem.getInstance().findFileByPath(filePath);
+        String idePath = mapRuntimePathToIde(filePath);
+        VirtualFile vf = findIdeFileForRuntimePath(filePath);
         if (vf == null) {
-            // Try case-insensitive lookup on some systems
-            vf = LocalFileSystem.getInstance().refreshAndFindFileByPath(filePath);
-        }
-        if (vf == null) {
-            LOG.warn("handleStopped: VirtualFile not found for path: " + filePath);
+            LOG.warn("handleStopped: VirtualFile not found for path: " + filePath + " mapped=" + idePath);
         }
         final VirtualFile finalVf = vf;
         final int line0 = lineNo1Based - 1; // convert to 0-based
+        final String displayPath = vf != null ? vf.getPath() : idePath;
 
         ApplicationManager.getApplication().invokeLater(() ->
-                getSession().positionReached(new RobotSuspendContext(finalVf, line0, filePath, server)));
+                getSession().positionReached(new RobotSuspendContext(finalVf, line0, displayPath, server)));
     }
 
     // ── XDebugProcess ─────────────────────────────────────────────────────────
@@ -388,8 +416,9 @@ public class RoboDebuggerProcess extends XDebugProcess {
             // breakpoint paths to actual files on disk.
             String basePath = getSession().getProject().getBasePath();
             if (basePath != null) {
-                client.setProjectRoots(java.util.Collections.singletonList(basePath));
-                LOG.info("RoboDebuggerProcess: pydevd project root = " + basePath);
+                String runtimeBasePath = normalizeRobotRuntimePath(basePath);
+                client.setProjectRoots(java.util.Collections.singletonList(runtimeBasePath));
+                LOG.info("RoboDebuggerProcess: pydevd project root = " + runtimeBasePath);
             }
             client.setOnStopped(() -> ApplicationManager.getApplication().invokeLater(this::onPyStopped));
             client.setOnStoppedAt((file, line) ->
@@ -461,9 +490,10 @@ public class RoboDebuggerProcess extends XDebugProcess {
             locLine1 = loc.getValue();
         }
 
-        VirtualFile vf = LocalFileSystem.getInstance().findFileByPath(locFile);
+        String ideLocFile = mapRuntimePathToIde(locFile);
+        VirtualFile vf = findIdeFileForRuntimePath(locFile);
         if (vf == null) {
-            LOG.warn("RoboDebuggerProcess: pydevd stop but VirtualFile not found: " + locFile);
+            LOG.warn("RoboDebuggerProcess: pydevd stop but VirtualFile not found: " + locFile + " mapped=" + ideLocFile);
             onPyStopped();
             return;
         }
@@ -476,14 +506,15 @@ public class RoboDebuggerProcess extends XDebugProcess {
 
     /** Public hook used by PythonLineBreakpointHandler.registerBreakpoint. */
     public void installPyBreakpoint(@NotNull String file, int line0Based) {
+        String runtimeFile = normalizeRobotRuntimePath(file);
         int line1Based = line0Based + 1;
-        pyBreakpointsByFile.computeIfAbsent(file, k -> ConcurrentHashMap.newKeySet()).add(line0Based);
+        pyBreakpointsByFile.computeIfAbsent(runtimeFile, k -> ConcurrentHashMap.newKeySet()).add(line0Based);
         com.github.nghiatm.robotframeworkplugin.ide.execution.debugpy.PydevdClient client = pydevdClient;
-        LOG.info("RoboDebuggerProcess: installPyBreakpoint file=" + file + " line=" + line1Based + " client=" + (client != null ? "ready" : "null"));
+        LOG.info("RoboDebuggerProcess: installPyBreakpoint file=" + runtimeFile + " line=" + line1Based + " client=" + (client != null ? "ready" : "null"));
         if (client != null) {
             int id = pyBpId.getAndIncrement();
-            pyBpIdToLoc.put(id, new AbstractMap.SimpleEntry<>(file, line1Based));
-            client.setBreakpoint(id, file, line1Based);
+            pyBpIdToLoc.put(id, new AbstractMap.SimpleEntry<>(runtimeFile, line1Based));
+            client.setBreakpoint(id, runtimeFile, line1Based);
         }
         // If the client isn't connected yet, the BP will be sent after
         // connectPydevd() pushes queued breakpoints.
@@ -491,8 +522,9 @@ public class RoboDebuggerProcess extends XDebugProcess {
 
     /** Public hook used by PythonLineBreakpointHandler.unregisterBreakpoint. */
     public void clearPyBreakpoint(@NotNull String file, int line0Based) {
+        String runtimeFile = normalizeRobotRuntimePath(file);
         int line1Based = line0Based + 1;
-        Set<Integer> lines = pyBreakpointsByFile.get(file);
+        Set<Integer> lines = pyBreakpointsByFile.get(runtimeFile);
         if (lines != null) lines.remove(line0Based);
         // Find the assigned breakpoint id for this (file,line) and tell
         // pydevd to remove it.  We have to scan the map because the
@@ -501,7 +533,7 @@ public class RoboDebuggerProcess extends XDebugProcess {
         for (Map.Entry<Integer, AbstractMap.SimpleEntry<String, Integer>> e
                 : pyBpIdToLoc.entrySet()) {
             AbstractMap.SimpleEntry<String, Integer> v = e.getValue();
-            if (file.equals(v.getKey()) && line1Based == v.getValue()) {
+            if (runtimeFile.equals(v.getKey()) && line1Based == v.getValue()) {
                 bpId = e.getKey();
                 break;
             }
@@ -510,8 +542,8 @@ public class RoboDebuggerProcess extends XDebugProcess {
             pyBpIdToLoc.remove(bpId);
             com.github.nghiatm.robotframeworkplugin.ide.execution.debugpy.PydevdClient client = pydevdClient;
             if (client != null) {
-                LOG.info("RoboDebuggerProcess: clearPyBreakpoint file=" + file + " line=" + line1Based + " id=" + bpId);
-                client.removeBreakpoint(bpId, file);
+                LOG.info("RoboDebuggerProcess: clearPyBreakpoint file=" + runtimeFile + " line=" + line1Based + " id=" + bpId);
+                client.removeBreakpoint(bpId, runtimeFile);
             }
         }
     }
