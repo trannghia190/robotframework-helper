@@ -4,8 +4,6 @@ import com.intellij.execution.wsl.WSLDistribution;
 import com.intellij.execution.wsl.WslPath;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.projectRoots.Sdk;
-import com.intellij.util.PathMappingSettings;
-import com.jetbrains.python.remote.PyRemoteSdkAdditionalDataBase;
 import com.jetbrains.python.sdk.PythonSdkUtil;
 import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.NotNull;
@@ -13,14 +11,16 @@ import org.jetbrains.annotations.Nullable;
 
 import java.nio.file.Paths;
 import java.util.regex.Pattern;
+import java.lang.reflect.Method;
 
 /**
  * Maps IDE-visible paths to WSL runtime paths (and back) for projects opened
  * via \\wsl.localhost / //wsl.localhost while using a WSL-backed Python SDK.
  *
- * <p>Delegates detection and conversion to JetBrains WSL APIs
- * ({@link WslPath}, {@link WSLDistribution}) and to user-defined path
- * mappings carried by {@link PyRemoteSdkAdditionalDataBase}.
+ * <p>Detection and conversion are delegated to JetBrains WSL APIs
+ * ({@link WslPath}, {@link WSLDistribution}). Avoids depending on
+ * Python-plugin SDK additional data so the plugin stays binary compatible
+ * across IntelliJ platform releases.
  */
 public class RobotWslPathMapper {
 
@@ -28,17 +28,10 @@ public class RobotWslPathMapper {
 
     private final boolean enabled;
     private final @Nullable WSLDistribution distribution;
-    private final @Nullable PathMappingSettings remotePathMappings;
-    private final @Nullable String distroId;
 
-    private RobotWslPathMapper(boolean enabled,
-                               @Nullable WSLDistribution distribution,
-                               @Nullable PathMappingSettings remotePathMappings,
-                               @Nullable String distroId) {
+    private RobotWslPathMapper(boolean enabled, @Nullable WSLDistribution distribution) {
         this.enabled = enabled;
         this.distribution = distribution;
-        this.remotePathMappings = remotePathMappings;
-        this.distroId = distroId;
     }
 
     public static @NotNull RobotWslPathMapper create(@Nullable Project project, @Nullable Sdk sdk) {
@@ -49,37 +42,24 @@ public class RobotWslPathMapper {
             return disabled();
         }
 
-        Object sdkData = sdk.getSdkAdditionalData();
-        PyRemoteSdkAdditionalDataBase remoteData = null;
-        if (sdkData instanceof PyRemoteSdkAdditionalDataBase) {
-            remoteData = (PyRemoteSdkAdditionalDataBase) sdkData;
-        }
-
-        PathMappingSettings userMappings = remoteData != null ? remoteData.getPathMappings() : null;
-
         String projectBase = project.getBasePath();
-        WSLDistribution detectedDistro = null;
-        String detectedDistroId = null;
-
-        if (projectBase != null) {
-            WslPath wslPath = WslPath.parseWindowsUncPath(projectBase);
-            if (wslPath != null) {
-                detectedDistroId = wslPath.getDistributionId();
-                detectedDistro = resolveDistribution(wslPath);
-            } else if (WslPath.isWslUncPath(projectBase)) {
-                WSLDistribution dist = WslPath.getDistributionByWindowsUncPath(projectBase);
-                if (dist != null) {
-                    detectedDistro = dist;
-                    detectedDistroId = dist.getId();
-                }
-            }
-        }
-
-        if (detectedDistro == null) {
+        if (projectBase == null) {
             return disabled();
         }
 
-        return new RobotWslPathMapper(true, detectedDistro, userMappings, detectedDistroId);
+        WSLDistribution detected = null;
+        WslPath wslPath = WslPath.parseWindowsUncPath(projectBase);
+        if (wslPath != null) {
+            detected = resolveDistribution(wslPath);
+        } else if (WslPath.isWslUncPath(projectBase)) {
+            detected = WslPath.getDistributionByWindowsUncPath(projectBase);
+        }
+
+        if (detected == null) {
+            return disabled();
+        }
+
+        return new RobotWslPathMapper(true, detected);
     }
 
     public boolean isEnabled() {
@@ -107,15 +87,7 @@ public class RobotWslPathMapper {
 
         // 3) Windows drive letter → delegate to WSLDistribution.
         if (isWindowsDrivePath(normalized) && distribution != null) {
-            String mapped = distribution.getWslPath(Paths.get(normalized));
-            if (StringUtils.isNotBlank(mapped)) {
-                return mapped;
-            }
-        }
-
-        // 4) User-defined path mappings on the remote SDK (e.g. /home/u → C:/Users/u).
-        if (remotePathMappings != null && !remotePathMappings.isEmpty()) {
-            String mapped = remotePathMappings.convertToRemote(normalized);
+            String mapped = invokeGetWslPath(distribution, normalized);
             if (StringUtils.isNotBlank(mapped)) {
                 return mapped;
             }
@@ -131,15 +103,7 @@ public class RobotWslPathMapper {
 
         String normalized = normalizeRuntimePath(runtimePath);
 
-        // 1) User-defined mappings first — they take precedence over default WSL layout.
-        if (remotePathMappings != null && !remotePathMappings.isEmpty()) {
-            String mapped = remotePathMappings.convertToLocal(normalized);
-            if (StringUtils.isNotBlank(mapped) && !mapped.equals(normalized)) {
-                return mapped;
-            }
-        }
-
-        // 2) Delegate to WSLDistribution for Linux → Windows/UNC translation.
+        // Delegate to WSLDistribution for Linux → Windows/UNC translation.
         if (distribution != null) {
             String mapped = distribution.getWindowsPath(normalized);
             if (StringUtils.isNotBlank(mapped)) {
@@ -191,7 +155,31 @@ public class RobotWslPathMapper {
         return WINDOWS_DRIVE_PATH.matcher(path).matches();
     }
 
+    /**
+     * Invokes {@code WSLDistribution.getWslPath(Path)} when present
+     * (IntelliJ 2024.2+) and falls back to {@code getWslPath(String)}
+     * (IntelliJ 2023.x) using reflection so this class is binary
+     * compatible with both.
+     */
+    private static @Nullable String invokeGetWslPath(@NotNull WSLDistribution distribution, @NotNull String windowsPath) {
+        try {
+            Method m = WSLDistribution.class.getMethod("getWslPath", java.nio.file.Path.class);
+            Object result = m.invoke(distribution, Paths.get(windowsPath));
+            return result != null ? result.toString() : null;
+        } catch (NoSuchMethodException ignored) {
+            try {
+                Method fallback = WSLDistribution.class.getMethod("getWslPath", String.class);
+                Object result = fallback.invoke(distribution, windowsPath);
+                return result != null ? result.toString() : null;
+            } catch (Throwable t) {
+                return null;
+            }
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
     private static @NotNull RobotWslPathMapper disabled() {
-        return new RobotWslPathMapper(false, null, null, null);
+        return new RobotWslPathMapper(false, null);
     }
 }

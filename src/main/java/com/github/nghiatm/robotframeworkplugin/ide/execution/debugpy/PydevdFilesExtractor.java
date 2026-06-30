@@ -1,6 +1,7 @@
 package com.github.nghiatm.robotframeworkplugin.ide.execution.debugpy;
 
-import com.intellij.ide.plugins.PluginManagerCore;
+import com.intellij.ide.plugins.IdeaPluginDescriptor;
+import com.intellij.ide.plugins.PluginManager;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.extensions.PluginId;
 import org.jetbrains.annotations.Nullable;
@@ -90,7 +91,7 @@ public final class PydevdFilesExtractor {
             PluginId id = PluginId.getId(pluginId);
             if (id == null) return null;
             // Use the descriptor's path — works in both production IDE and dev mode.
-            com.intellij.ide.plugins.IdeaPluginDescriptor descriptor = PluginManagerCore.getPlugin(id);
+            com.intellij.ide.plugins.IdeaPluginDescriptor descriptor = PluginManager.getPlugin(id);
             if (descriptor == null) return null;
             Path pluginPath = descriptor.getPluginPath();
             if (pluginPath == null) return null;
