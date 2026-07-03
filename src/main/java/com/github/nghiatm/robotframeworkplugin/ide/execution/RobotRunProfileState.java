@@ -13,6 +13,7 @@ import com.intellij.execution.filters.TextConsoleBuilder;
 import com.intellij.execution.filters.TextConsoleBuilderFactory;
 import com.intellij.execution.filters.UrlFilter;
 import com.intellij.execution.process.KillableColoredProcessHandler;
+import com.intellij.execution.process.OSProcessHandler;
 import com.intellij.execution.process.ProcessEvent;
 import com.intellij.execution.process.ProcessHandler;
 import com.intellij.execution.process.ProcessListener;
@@ -20,6 +21,7 @@ import com.intellij.execution.process.ProcessTerminatedListener;
 import com.intellij.execution.runners.ExecutionEnvironment;
 import com.intellij.execution.runners.ProgramRunner;
 import com.intellij.execution.ui.ConsoleView;
+import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.module.Module;
 import com.intellij.openapi.module.ModuleManager;
 import com.intellij.openapi.project.Project;
@@ -69,10 +71,42 @@ public class RobotRunProfileState extends CommandLineState implements ProcessLis
     @Override
     public ProcessHandler startProcess() throws ExecutionException {
         GeneralCommandLine commandLine = buildCommandLine();
-        // Override readerOptions() to tell IntelliJ this is a mostly-silent process
-        // (it will be idle for long periods while paused at breakpoints). Without this
-        // IntelliJ logs a spurious warning about "no output for a long time".
-        KillableColoredProcessHandler handler = new KillableColoredProcessHandler(commandLine) {
+
+        // WSLDistribution.patchCommandLine (and the subsequent createProcess)
+        // assert that they run on a background thread. startProcess() may be
+        // invoked on the EDT by the IDE's run flow, so we hop to a pooled
+        // thread before invoking GeneralCommandLine.createProcess().
+        Process process;
+        try {
+            process = ApplicationManager.getApplication().executeOnPooledThread(() -> {
+                try {
+                    return commandLine.createProcess();
+                } catch (ExecutionException e) {
+                    throw new RuntimeException(e);
+                }
+            }).get();
+        } catch (InterruptedException ie) {
+            Thread.currentThread().interrupt();
+            throw new ExecutionException("Interrupted while starting the robot process.", ie);
+        } catch (java.util.concurrent.ExecutionException ee) {
+            Throwable cause = ee.getCause();
+            if (cause instanceof RuntimeException && cause.getCause() instanceof ExecutionException) {
+                throw (ExecutionException) cause.getCause();
+            }
+            if (cause instanceof ExecutionException) {
+                throw (ExecutionException) cause;
+            }
+            throw new ExecutionException("Failed to start the robot process: " + cause.getMessage(), cause);
+        }
+
+        // Use KillableColoredProcessHandler so the output reader runs ANSI escape
+        // decoding (the bare OSProcessHandler would forward raw "\033[32m"
+//        sequences to the console). The (Process, String, Charset) constructor
+        // is required because we already have a started Process — we don't
+        // pass a GeneralCommandLine, which would re-trigger createProcess()
+        // and trip the EDT assert inside patchCommandLine.
+        KillableColoredProcessHandler handler = new KillableColoredProcessHandler(
+                process, commandLine.getCommandLineString(), commandLine.getCharset()) {
             @Override
             protected @NotNull BaseOutputReader.Options readerOptions() {
                 return BaseOutputReader.Options.forMostlySilentProcess();
@@ -111,7 +145,7 @@ public class RobotRunProfileState extends CommandLineState implements ProcessLis
             // the pydevd CLI's "--file" limitation (which can only take one
             // single file path and would otherwise drop the --listener and all
             // the robot options).
-            cmd.add(pathMapper.toRuntimePath(pydevdDir.resolve("rf_pydevd_wrapper.py").toString()));
+            cmd.add(toWslOrRuntimePath(pathMapper, pydevdDir.resolve("rf_pydevd_wrapper.py").toString()));
             cmd.add(Integer.toString(pydevdPort));
             cmd.add("-m");
             cmd.add(module);
@@ -124,7 +158,7 @@ public class RobotRunProfileState extends CommandLineState implements ProcessLis
             // Inject the bundled listener for debug mode
             String listenerPath = extractDebugListener();
             cmd.add("--listener");
-            cmd.add(pathMapper.toRuntimePath(listenerPath) + ":" + debugPort);
+            cmd.add(toWslOrRuntimePath(pathMapper, listenerPath) + ":" + debugPort);
         }
 
         // color output
@@ -192,19 +226,32 @@ public class RobotRunProfileState extends CommandLineState implements ProcessLis
         }
 
         GeneralCommandLine commandLine = new GeneralCommandLine(cmd);
-        // use project base dir as working dir so relative paths work
+
+        // Set the workdir only for non-WSL projects. For WSL/remote SDKs
+        // the host-side basePath does not exist on the local host; the
+        // JetBrains platform sets the remote working directory on the
+        // WSL side via WSLCommandLineOptions inside patchCommandLine.
         String basePath = project.getBasePath();
-        if (basePath != null) commandLine.setWorkDirectory(pathMapper.toRuntimePath(basePath));
+        if (basePath != null && !pathMapper.isEnabled()) {
+            commandLine.setWorkDirectory(basePath);
+        }
 
         // If we extracted pydevd files, prepend their path to PYTHONPATH so
         // `import pydevd` (and friends) resolves inside the robot process.
         if (pydevdDir != null) {
             Map<String, String> env = commandLine.getEnvironment();
             String current = env.get("PYTHONPATH");
-            String separator = pathMapper.isEnabled() ? ":" : java.io.File.pathSeparator;
-            String pydevdPath = pathMapper.toRuntimePath(pydevdDir.toString());
-            env.put("PYTHONPATH", pydevdPath + (current != null ? separator + current : ""));
+            env.put("PYTHONPATH", toWslOrRuntimePath(pathMapper, pydevdDir.toString())
+                    + (current != null ? java.io.File.pathSeparator + current : ""));
             env.put("PYDEV_DEBUG", "True");
+        }
+
+        // Delegate WSL handling (workdir, executable path, env, argv path
+        // translation) to the JetBrains platform via patchCommandLine. This
+        // mirrors how the Python plugin launches WSL interpreters and
+        // removes the need for hand-rolled path rewriting in this class.
+        if (pathMapper.isEnabled()) {
+            pathMapper.patch(commandLine, project, basePath);
         }
 
         return commandLine;
@@ -271,4 +318,23 @@ public class RobotRunProfileState extends CommandLineState implements ProcessLis
 
     @Override
     public void processTerminated(@NotNull ProcessEvent event) {}
+
+    /**
+     * Resolves a host-side path to a WSL-accessible path when the SDK runs
+     * inside WSL: Windows drive paths ({@code C:\...}) are translated to
+     * their {@code /mnt/c/...} interop equivalent (which is reachable from
+     * the Linux process), and other paths are passed through
+     * {@link RobotWslPathMapper#toRuntimePath} so UNC forms are translated
+     * to Linux paths. When WSL is not active the input is returned as-is.
+     */
+    private static String toWslOrRuntimePath(@NotNull RobotWslPathMapper mapper, @NotNull String hostPath) {
+        if (!mapper.isEnabled()) {
+            return hostPath;
+        }
+        String interop = mapper.toWslInteropPath(hostPath);
+        if (interop != null) {
+            return interop;
+        }
+        return mapper.toRuntimePath(hostPath);
+    }
 }
