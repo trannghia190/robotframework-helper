@@ -144,7 +144,8 @@ public class RobotWslPathMapper {
         WslPath uncPath = WslPath.parseWindowsUncPath(normalized);
         if (uncPath != null) {
             String linuxPath = uncPath.getLinuxPath();
-            return linuxPath != null && !linuxPath.isEmpty() ? linuxPath : "/";
+            if (linuxPath == null || linuxPath.isEmpty()) return "/";
+            return normalizeLinux(linuxPath);
         }
 
         // 2) POSIX-form UNC: //wsl.localhost/<distro>/home/user/...
@@ -156,12 +157,26 @@ public class RobotWslPathMapper {
             int distroEnd = normalized.indexOf('/', start);
             if (distroEnd > start) {
                 String linuxPath = normalized.substring(distroEnd);
-                return linuxPath.isEmpty() ? "/" : linuxPath;
+                return linuxPath.isEmpty() ? "/" : normalizeLinux(linuxPath);
             }
         }
 
         // 3) Already a Linux path (or any other form) — leave as is.
         return normalized;
+    }
+
+    /**
+     * Normalizes a Linux path string so that it matches what
+     * {@code os.path.realpath} would return inside the WSL distribution.
+     * Resolves {@code .} and {@code ..} segments and collapses repeated
+     * separators. Used so the path the IDE registers with the debugger
+     * listener lines up with the path the running Robot process actually
+     * resolves when it pauses.
+     */
+    private static @NotNull String normalizeLinux(@NotNull String linuxPath) {
+        String s = linuxPath.replace('\\', '/');
+        java.nio.file.Path resolved = java.nio.file.Paths.get("/").resolve(s).normalize();
+        return resolved.toString();
     }
 
     /**
