@@ -1,3 +1,7 @@
+## [1.2.10.2]
+### Fixed
+- Fix issue #22
+
 ## [1.2.10.1]
 ### Fixed
 - Fix issue #21

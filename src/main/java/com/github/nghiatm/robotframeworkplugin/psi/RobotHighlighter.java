@@ -88,6 +88,26 @@ public class RobotHighlighter extends SyntaxHighlighterBase {
             DefaultLanguageHighlighterColors.METADATA
     );
 
+    public static final TextAttributesKey RESERVED_WORD = TextAttributesKey.createTextAttributesKey(
+            RobotTokenTypes.RESERVED_WORD.toString(),
+            DefaultLanguageHighlighterColors.FUNCTION_DECLARATION
+    );
+
+    public static final TextAttributesKey RESERVED_WORD_NEWLINE_INDENT = TextAttributesKey.createTextAttributesKey(
+            RobotTokenTypes.RESERVED_WORD_NEWLINE_INDENT.toString(),
+            DefaultLanguageHighlighterColors.FUNCTION_DECLARATION
+    );
+
+    public static final TextAttributesKey RESERVED_WORD_NEWLINE_INDENT_SUPERSPACE = TextAttributesKey.createTextAttributesKey(
+            RobotTokenTypes.RESERVED_WORD_NEWLINE_INDENT_SUPERSPACE.toString(),
+            DefaultLanguageHighlighterColors.FUNCTION_DECLARATION
+    );
+
+    public static final TextAttributesKey SETTING_RESERVED_WORD = TextAttributesKey.createTextAttributesKey(
+            RobotTokenTypes.SETTING_RESERVED_WORD.toString(),
+            DefaultLanguageHighlighterColors.FUNCTION_DECLARATION
+    );
+
     public static final TextAttributesKey ERROR = TextAttributesKey.createTextAttributesKey(
             RobotTokenTypes.ERROR.toString(),
             DefaultLanguageHighlighterColors.INVALID_STRING_ESCAPE
@@ -103,6 +123,10 @@ public class RobotHighlighter extends SyntaxHighlighterBase {
         keys1.put(RobotTokenTypes.ERROR, ERROR);
         keys1.put(RobotTokenTypes.GHERKIN, GHERKIN);
         keys1.put(RobotTokenTypes.SYNTAX_MARKER, SYNTAX_MARKER);
+        keys1.put(RobotTokenTypes.RESERVED_WORD, RESERVED_WORD);
+        keys1.put(RobotTokenTypes.RESERVED_WORD_NEWLINE_INDENT, RESERVED_WORD_NEWLINE_INDENT);
+        keys1.put(RobotTokenTypes.RESERVED_WORD_NEWLINE_INDENT_SUPERSPACE, RESERVED_WORD_NEWLINE_INDENT_SUPERSPACE);
+        keys1.put(RobotTokenTypes.SETTING_RESERVED_WORD, SETTING_RESERVED_WORD);
         keys1.put(RobotTokenTypes.VARIABLE, VARIABLE);
         keys1.put(RobotTokenTypes.VARIABLE_DEFINITION, VARIABLE_DEFINITION);
         keys1.put(RobotTokenTypes.KEYWORD, KEYWORD);

@@ -637,7 +637,11 @@ public class RobotLexer extends LexerBase {
         return position < this.endOffset && (Character.isDigit(this.buffer.charAt(position)) || this.buffer.charAt(position) == '-');
     }
 
-    private static final Pattern FOR_PATTERN = Pattern.compile("(?:: ?)?FOR|\\\\|END");
+    private static final Pattern FOR_PATTERN = Pattern.compile(
+            "(?:: ?)?FOR\\b|\\\\|END\\b|IF\\b|ELSE IF\\b|ELSE\\b|IN\\b|IN RANGE\\b|"
+                    + "IN ENUMERATE\\b|IN ZIP\\b|WHILE\\b|TRY\\b|EXCEPT\\b|FINALLY\\b|GROUP\\b|"
+                    + "BREAK\\b|CONTINUE\\b|RETURN\\b|VAR\\b"
+    );
     private boolean lookAheadForLoop() {
         int p = this.position;
         goToNextNewLineOrSuperSpace();
