@@ -2,7 +2,10 @@ package com.github.nghiatm.robotframeworkplugin.psi.ref;
 
 import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.project.Project;
+import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiElement;
+import com.intellij.psi.PsiFile;
+import com.intellij.psi.search.GlobalSearchScope;
 import com.jetbrains.python.psi.PyClass;
 import com.jetbrains.python.psi.PyFile;
 import com.jetbrains.python.psi.PyTargetExpression;
@@ -13,6 +16,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.Collection;
 import java.util.Collections;
+import java.util.List;
 
 /**
  * @author mrubino
@@ -87,55 +91,137 @@ public class PythonResolver {
 //            return null;
 //        }
         String shortName = getShortName(name);
+
+        // Priority 1: ask the index directly for the exact fully-qualified name. This is
+        // unambiguous and survives multi-venv / multi-SDK indexing that was enabled by
+        // default in PyCharm 2025.3+ (where PyClassNameIndex.find(shortName) can return
+        // many classes with the same short name from different attached SDKs).
+        PyClass byQualified = findByQualifiedNameSafe(name, project);
+        if (byQualified != null) {
+            return byQualified;
+        }
+
+        // Priority 2: same but for the standard robot.libraries.<Name> location.
+        // The first call may already have hit it if `name` was fully-qualified, but we
+        // also retry for the bare `Name` input (e.g. "BuiltIn" -> "robot.libraries.BuiltIn").
+        if (!name.startsWith("robot.libraries.")) {
+            PyClass robotLib = findByQualifiedNameSafe("robot.libraries." + name, project);
+            if (robotLib != null) {
+                return robotLib;
+            }
+        }
+
+        // Priority 3: fall back to iterating every class that matches the short name
+        // (preserves the original behavior for non-robot libraries and edge cases where
+        // the qualified name is not available). The selection here is deterministic so
+        // that on 2026.x the wrong `BuiltIn` from a venv shadow is no longer picked.
         Collection<PyClass> classes = safeFindClass(shortName, project);
+        return selectFromCandidates(classes, name, shortName);
+    }
+
+    /**
+     * Runs {@code PyClassNameIndex.findByQualifiedName} inside a read-action and returns
+     * the first hit, or {@code null} if there is no match (or the call throws, mirroring
+     * the defensive behavior of {@link #safeFindClass}).
+     */
+    @Nullable
+    private static PyClass findByQualifiedNameSafe(@NotNull String qualifiedName, @NotNull Project project) {
+        return ReadAction.compute(() -> {
+            try {
+                List<PyClass> hits = PyClassNameIndex.findByQualifiedName(qualifiedName, project, GlobalSearchScope.allScope(project));
+                if (hits.isEmpty()) {
+                    return null;
+                }
+                // Prefer a hit that lives under the robot.libraries package layout if
+                // multiple SDKs / venvs are attached (otherwise any of them is fine).
+                for (PyClass hit : hits) {
+                    if (isInRobotLibrariesPath(hit)) {
+                        return hit;
+                    }
+                }
+                return hits.get(0);
+            } catch (NullPointerException | ClassCastException e) {
+                e.printStackTrace();
+                return null;
+            }
+        });
+    }
+
+    /**
+     * Picks the best {@link PyClass} from a collection returned by
+     * {@code PyClassNameIndex.find(shortName, ...)} using a deterministic priority chain.
+     */
+    @Nullable
+    private static PyClass selectFromCandidates(@NotNull Collection<PyClass> classes, @NotNull String name, @NotNull String shortName) {
+        // 3a. Exact qualified-name match (e.g. "BuiltIn" or "robot.libraries.BuiltIn").
+        // 3b. Qualified name ends with the dotted form "<name>.<shortName>" AND the
+        //     containing file lives under robot/libraries/ — this disambiguates
+        //     "robot.libraries.BuiltIn.BuiltIn" from "mypkg.BuiltIn.BuiltIn".
+        // 3c. Qualified name starts with "robot.libraries." — the standard Robot
+        //     Framework location. Tie-break by path so the SDK attached to the active
+        //     project wins over a different venv's shadow.
+        // 3d. Last resort: simple-name match (preserves the original fallback so we
+        //     still resolve user-defined libraries whose qualified name is unavailable).
+        PyClass dottedInRobot = null;
+        PyClass inRobotLib = null;
         PyClass matchedByName = null;
-//        debug(project, "Found classes for ["+name+"]["+shortName+"]: "+ classes);
-//        for (PyClass pyClass : classes) {
-//            debug(project, "Class name: "+ pyClass.getName());
-//            debug(project, "Class qualified name: "+ pyClass.getQualifiedName());
-//            if(pyClass.getClassAttributes().size()>0){
-//                debug(project, "File name: "+pyClass.getClassAttributes().get(0).getContainingFile().getName());
-//            }
-//        }
         for (PyClass pyClass : classes) {
             String qName = pyClass.getQualifiedName();
             if (qName != null) {
-                // For importing 'Library foo.bar.bar'
-                if( qName.equals(name)) {
+                if (qName.equals(name)) {
                     return pyClass;
                 }
-
-                // For importing 'Library foo.bar'
-                if( qName.contains(name + "." + shortName )) {
-                    return pyClass;
+                if (qName.equals(name + "." + shortName) && isInRobotLibrariesPath(pyClass)) {
+                    if (dottedInRobot == null) {
+                        dottedInRobot = pyClass;
+                    }
+                }
+                if (qName.startsWith("robot.libraries.")) {
+                    if (inRobotLib == null) {
+                        inRobotLib = pyClass;
+                    }
                 }
             }
-
-            // save last match on full name should qualify name never match
             String className = pyClass.getName();
-            if (className != null && className.equals(name)) {
+            if (className != null && className.equals(name) && matchedByName == null) {
                 matchedByName = pyClass;
             }
         }
-        if (! name.startsWith("robot.libraries.")) {
-            name = "robot.libraries." + name;
-            for (PyClass pyClass : classes) {
-                String qName = pyClass.getQualifiedName();
-                if (qName != null) {
-                    // For importing 'Library foo.bar.bar'
-                    if (qName.equals(name)) {
-                        return pyClass;
-                    }
-
-                    // For importing 'Library foo.bar'
-                    if (qName.equals(name + "." + shortName)) {
-                        return pyClass;
-                    }
-                }
-            }
+        if (dottedInRobot != null) {
+            return dottedInRobot;
         }
-
+        if (inRobotLib != null) {
+            return inRobotLib;
+        }
         return matchedByName;
+    }
+
+    /**
+     * Returns true if the given class's containing file appears to live under the
+     * Robot Framework library source layout. We match on the path rather than the
+     * qualified name because in 2026.x the same qualified name can be returned by
+     * multiple attached SDKs / venvs and we want the one that is in the canonical
+     * Robot Framework source tree.
+     */
+    private static boolean isInRobotLibrariesPath(@Nullable PyClass pyClass) {
+        if (pyClass == null) {
+            return false;
+        }
+        PsiFile containingFile = pyClass.getContainingFile();
+        if (containingFile == null) {
+            return false;
+        }
+        VirtualFile vf = containingFile.getVirtualFile();
+        if (vf == null) {
+            return false;
+        }
+        String path = vf.getPath();
+        if (path == null) {
+            return false;
+        }
+        // Normalize Windows backslashes; case-insensitive on Windows-style paths.
+        String normalized = path.replace('\\', '/').toLowerCase(java.util.Locale.ROOT);
+        return normalized.contains("robot/libraries/");
     }
 
     @NotNull

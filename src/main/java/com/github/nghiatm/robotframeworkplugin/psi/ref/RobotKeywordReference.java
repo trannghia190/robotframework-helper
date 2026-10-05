@@ -47,7 +47,14 @@ public class RobotKeywordReference extends PsiReferenceBase<KeywordInvokable> {
             if (result instanceof KeywordDefinitionImpl) {
                 ((KeywordDefinitionImpl) result).setKeywordRef(element);
             }
-            projectData.cacheResolution(cacheKey, result);
+            // Only cache successful resolutions. Caching `null` would poison the
+            // negative-resolution cache (see RobotProjectData.cacheResolution), making
+            // the keyword permanently unresolvable until the user manually invalidates
+            // caches — even after the underlying issue (e.g. Python SDK indexing on
+            // 2026.x returning a stale `BuiltIn` class) is fixed by re-resolution.
+            if (result != null) {
+                projectData.cacheResolution(cacheKey, result);
+            }
             return result;
         } catch (Exception e) {
             return null;

@@ -108,7 +108,10 @@ tasks {
 
     runPluginVerifier {
 //        ideVersions.set(listOf(properties("pluginVerifierIdeVersions")))
-        ideVersions.set(listOf("PC-2020.2.3", "PC-2021.2.4", "PCC-2024.1"))
+        // PCC-2024.1 covers PyCharm Community 2024.1 (the version this plugin is built
+        // against). PC-2026.2.3 covers the user-reported regression target. Older IDEs
+        // are dropped to keep the verifier cache footprint small.
+        ideVersions.set(listOf("PCC-2024.1", "PC-2026.2.3"))
     }
 
     publishPlugin {

@@ -1,6 +1,7 @@
 ## [1.2.10.2]
 ### Fixed
 - Fix issue #22
+- Resolve BuiltIn (and other `robot.libraries.*`) keywords correctly on PyCharm 2026.x. Previous versions could pick a wrong `BuiltIn` class from a secondary SDK / venv shadow because `PythonResolver.findClass` iterated index results in a non-deterministic order and cached a null resolution; the new disambiguation prefers `robot.libraries.<Name>` via `PyClassNameIndex.findByQualifiedName`, falls back to a path-based tie-break on the containing file, and no longer poisons the negative-resolution cache on miss.
 
 ## [1.2.10.1]
 ### Fixed
