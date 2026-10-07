@@ -10,7 +10,9 @@ import com.github.nghiatm.robotframeworkplugin.psi.util.RobotUtil;
 import com.intellij.codeInspection.LocalInspectionToolSession;
 import com.intellij.openapi.util.Key;
 import com.intellij.psi.PsiElement;
+import com.intellij.psi.PsiPolyVariantReference;
 import com.intellij.psi.PsiReference;
+import com.intellij.psi.ResolveResult;
 import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
@@ -98,7 +100,18 @@ public class RobotVariableNotFound extends SimpleRobotInspection {
         }
 
         PsiReference reference = element.getReference();
-        if (reference != null && reference.resolve() != null) {
+        // Poly-variant references: 2+ candidates are still "found" — only a
+        // zero-length result means the variable is truly undefined. The
+        // single-result path keeps the legacy check.
+        if (reference instanceof PsiPolyVariantReference) {
+            ResolveResult[] results = ((PsiPolyVariantReference) reference).multiResolve(false);
+            if (results.length > 0) {
+                if (sessionCache != null) {
+                    sessionCache.add(cacheKey);
+                }
+                return true;
+            }
+        } else if (reference != null && reference.resolve() != null) {
             if (sessionCache != null) {
                 sessionCache.add(cacheKey);
             }

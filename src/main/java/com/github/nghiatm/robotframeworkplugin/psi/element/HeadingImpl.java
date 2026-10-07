@@ -13,7 +13,9 @@ import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiManager;
+import com.intellij.psi.PsiPolyVariantReference;
 import com.intellij.psi.PsiReference;
+import com.intellij.psi.ResolveResult;
 import com.intellij.psi.util.PsiTreeUtil;
 import com.intellij.util.containers.MultiMap;
 import com.jetbrains.python.psi.PyClass;
@@ -25,11 +27,13 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import javax.swing.*;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -389,14 +393,21 @@ public class HeadingImpl extends RobotPsiElementBase implements Heading {
                         files.add((KeywordFile) resolution);
                     }
                 } else if (imp.isLibrary() || imp.isVariables()) {
-                    PsiElement resolved = resolveImport(argument);
-                    PyClass resolution = PythonResolver.castClass(resolved);
-                    if (resolution != null) {
-                        String originalNamespace = getOriginalNamespace(argument, resolution);
-                        files.add(new RobotPythonClass(getNamespace(imp, originalNamespace), originalNamespace, resolution,
-                                ImportType.getType(imp.getPresentableText())));
-                    }
-                    if (resolved != null){
+                    // Resolve every candidate the import argument could map to
+                    // (not just the first). For a `Library DateTime` line in a
+                    // project where the user has both a custom `DateTime` class
+                    // and the real `robot.libraries.DateTime` module installed,
+                    // this is what feeds the "Multiple definitions found"
+                    // chooser in RobotArgumentReference — otherwise
+                    // resolveImport() returns null on ambiguity and the keyword
+                    // catalog ends up with no entry for that import.
+                    for (PsiElement resolved : resolveImportAll(argument)) {
+                        PyClass resolution = PythonResolver.castClass(resolved);
+                        if (resolution != null) {
+                            String originalNamespace = getOriginalNamespace(argument, resolution);
+                            files.add(new RobotPythonClass(getNamespace(imp, originalNamespace), originalNamespace, resolution,
+                                    ImportType.getType(imp.getPresentableText())));
+                        }
                         PyFile file = PythonResolver.castFile(PsiManager.getInstance(getProject()).findFile(resolved.getContainingFile().getVirtualFile()));
                         if (file != null && file.isValid()) {
                             String originalNamespace = getOriginalNamespace(argument, file);
@@ -404,7 +415,6 @@ public class HeadingImpl extends RobotPsiElementBase implements Heading {
                                     ImportType.getType(imp.getPresentableText())));
                         }
                     }
-
                 }
             }
         }
@@ -558,6 +568,37 @@ public class HeadingImpl extends RobotPsiElementBase implements Heading {
             return reference.resolve();
         }
         return null;
+    }
+
+    /**
+     * Multi-result variant of {@link #resolveImport}. Returns every PSI element
+     * the argument can resolve to, not just the first. Used by
+     * {@link #collectImportFiles} so that when a {@code Library X} line matches
+     * more than one Python class (e.g. a user-defined {@code DateTime} class
+     * alongside the real {@code robot.libraries.DateTime} module) every
+     * candidate is registered as a separate keyword source. This is what feeds
+     * the multi-resolution chooser in {@code RobotArgumentReference} and
+     * {@code ResolverUtils.resolveAllKeywordsFromFile}.
+     */
+    @NotNull
+    private Collection<PsiElement> resolveImportAll(@NotNull Argument argument) {
+        PsiReference reference = argument.getReference();
+        if (!(reference instanceof PsiPolyVariantReference)) {
+            if (reference != null) {
+                PsiElement single = reference.resolve();
+                return single == null ? Collections.emptyList() : Collections.singletonList(single);
+            }
+            return Collections.emptyList();
+        }
+        ResolveResult[] results = ((PsiPolyVariantReference) reference).multiResolve(false);
+        List<PsiElement> elements = new ArrayList<>(results.length);
+        for (ResolveResult result : results) {
+            PsiElement element = result.getElement();
+            if (element != null) {
+                elements.add(element);
+            }
+        }
+        return elements;
     }
 
     @Override

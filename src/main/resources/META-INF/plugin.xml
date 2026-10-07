@@ -50,6 +50,15 @@
                 implementation="com.github.nghiatm.robotframeworkplugin.ide.usage.RobotKeywordGroupingRuleProvider"/>
         <referencesSearch
                 implementation="com.github.nghiatm.robotframeworkplugin.ide.search.RobotPythonReferenceSearch"/>
+        <!--
+            Bridges our PsiReference-based resolution to IntelliJ's modern Ctrl+Click
+            pipeline. Without this handler, poly-variant references (keyword calls,
+            library imports, variable references) silently navigate to whichever
+            target the platform picks on its own; the "Multiple definitions found"
+            chooser never appears even when our multiResolve() returns several.
+        -->
+        <gotoDeclarationHandler
+                implementation="com.github.nghiatm.robotframeworkplugin.ide.navigation.RobotGotoDeclarationHandler"/>
 
         <lang.syntaxHighlighterFactory language="Robot"
                                        implementationClass="com.github.nghiatm.robotframeworkplugin.psi.RobotSyntaxHighlightingFactory"/>

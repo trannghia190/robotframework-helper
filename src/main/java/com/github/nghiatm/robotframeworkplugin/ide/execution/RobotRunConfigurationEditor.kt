@@ -11,24 +11,28 @@ import javax.swing.JComponent
 import javax.swing.JTextField
 
 class RobotRunConfigurationEditor : SettingsEditor<RobotRunConfiguration>() {
-
-    private val suitePathField = TextFieldWithBrowseButton().apply {
-        addBrowseFolderListener(
-            "Select Robot Suite File or Directory", null, null,
-            FileChooserDescriptorFactory.createSingleFileOrFolderDescriptor()
-        )
-    }
-
-    private val testNameField = JTextField().apply {
-        toolTipText = "Test name or pattern, e.g. 'My Test Case' or '*smoke*'. Leave empty to run all."
-    }
-
-    private val additionalArgsField = RawCommandLineEditor().apply {
-        if (textField is ComponentWithEmptyText) {
-            (textField as ComponentWithEmptyText).emptyText.text =
-                "Additional robot flags, e.g. --include smoke --dryrun"
+    private val suitePathField =
+        TextFieldWithBrowseButton().apply {
+            addBrowseFolderListener(
+                "Select Robot Suite File or Directory",
+                null,
+                null,
+                FileChooserDescriptorFactory.createSingleFileOrFolderDescriptor(),
+            )
         }
-    }
+
+    private val testNameField =
+        JTextField().apply {
+            toolTipText = "Test name or pattern, e.g. 'My Test Case' or '*smoke*'. Leave empty to run all."
+        }
+
+    private val additionalArgsField =
+        RawCommandLineEditor().apply {
+            if (textField is ComponentWithEmptyText) {
+                (textField as ComponentWithEmptyText).emptyText.text =
+                    "Additional robot flags, e.g. --include smoke --dryrun"
+            }
+        }
 
     override fun resetEditorFrom(s: RobotRunConfiguration) {
         suitePathField.text = s.suitePath ?: ""

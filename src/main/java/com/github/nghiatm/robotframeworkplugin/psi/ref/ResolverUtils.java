@@ -13,6 +13,7 @@ import com.github.nghiatm.robotframeworkplugin.psi.element.KeywordInvokable;
 import com.github.nghiatm.robotframeworkplugin.psi.element.KeywordStatement;
 import com.github.nghiatm.robotframeworkplugin.psi.element.RobotFile;
 import com.github.nghiatm.robotframeworkplugin.psi.element.VariableDefinition;
+import com.github.nghiatm.robotframeworkplugin.psi.util.PatternUtil;
 import com.intellij.openapi.progress.ProgressManager;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.LocalFileSystem;
@@ -20,7 +21,9 @@ import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiElement;
 import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiManager;
+import com.intellij.psi.PsiPolyVariantReference;
 import com.intellij.psi.PsiReference;
+import com.intellij.psi.ResolveResult;
 import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -35,7 +38,6 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -61,33 +63,19 @@ public class ResolverUtils {
 
     @Nullable
     public static PsiElement resolveKeywordFromFile(@Nullable String keywordText, @Nullable PsiFile file) {
-        if (keywordText == null || file == null || !(file instanceof RobotFile)) {
-            return null;
-        } else if (IF_ELSE_PATTERN.matcher(keywordText).matches()) {
-            keywordText = "Run Keyword If";
-        } else if (TRY_EXCEPT_PATTERN.matcher(keywordText).matches()) {
-            keywordText = "Run Keyword And Ignore Error";
-        } else if (keywordText.equals("CONTINUE")) {
-            keywordText = "Continue For Loop";
-        } else if (keywordText.equals("BREAK")) {
-            keywordText = "Exit For Loop";
-        } else if (keywordText.equals("RETURN")) {
-            keywordText = "Return From Keyword";
-        } else if (keywordText.equals("VAR")) {
-            keywordText = "Set Variable";
-        }
-        if (keywordText.contains("=")) {
+        String normalized = normalizeKeywordForResolution(keywordText);
+        if (normalized == null || file == null || !(file instanceof RobotFile)) {
             return null;
         }
 
         RobotFile currentRobotFile = (RobotFile) file;
-        PsiElement result = doResolveKeyword(currentRobotFile.getProject(), keywordText, Collections.singleton(currentRobotFile), true);
-        if (result != null) {
-            return result;
+        List<PsiElement> matches = doResolveKeywordAll(currentRobotFile.getProject(), normalized, Collections.singleton(currentRobotFile), true);
+        if (!matches.isEmpty()) {
+            return matches.get(0);
         }
 
         RobotProjectData projectData = RobotProjectData.getInstance(file.getProject());
-        String externalCacheKey = buildExternalKeywordCacheKey(file, keywordText);
+        String externalCacheKey = buildExternalKeywordCacheKey(file, normalized);
         ResolutionCacheValue cachedResult = projectData.getResolutionFromCache(externalCacheKey);
         if (cachedResult.isPresent()) {
             return cachedResult.getElement();
@@ -100,33 +88,170 @@ public class ResolverUtils {
         for (String pythonPath : getConfiguredResolveFolders(RobotOptionsProvider.getInstance().getPythonPath())) {
             robotFiles.addAll(getAllFilesInFolder(file.getProject(), pythonPath));
         }
-        result = doResolveKeyword(file.getProject(), keywordText, robotFiles, false);
-        projectData.cacheResolution(externalCacheKey, result);
-        return result;
+        List<PsiElement> externalMatches = doResolveKeywordAll(file.getProject(), normalized, robotFiles, false);
+        PsiElement externalResult = externalMatches.isEmpty() ? null : externalMatches.get(0);
+        projectData.cacheResolution(externalCacheKey, externalResult);
+        return externalResult;
     }
 
-    private static PsiElement doResolveKeyword(Project project, String keywordText, Set<RobotFile> robotFiles, boolean isIncludeBuiltin) {
+    /**
+     * Resolves a keyword by name and returns EVERY match across the candidate files
+     * (including imports and BuiltIn). Used by poly-variant references to feed
+     * IntelliJ's standard "Multiple definitions found" chooser when the same keyword
+     * name is defined in more than one library / file. Order is preserved: matches
+     * declared directly in the file come first, then matches in imports (in
+     * declaration order), then matches from external/folder resolution.
+     */
+    @NotNull
+    public static List<PsiElement> resolveAllKeywordsFromFile(@Nullable String keywordText, @Nullable PsiFile file) {
+        String normalized = normalizeKeywordForResolution(keywordText);
+        if (normalized == null || file == null || !(file instanceof RobotFile)) {
+            return Collections.emptyList();
+        }
+
+        RobotFile currentRobotFile = (RobotFile) file;
+        List<PsiElement> results = new ArrayList<>();
+        results.addAll(doResolveKeywordAll(currentRobotFile.getProject(), normalized, Collections.singleton(currentRobotFile), true));
+        if (!results.isEmpty()) {
+            // Keep the behavior of the single-result resolver: only the file's own
+            // imports are considered when at least one is already declared here. The
+            // external/folder pass is only a fallback for unresolved keywords.
+            return results;
+        }
+
+        Set<RobotFile> robotFiles = new LinkedHashSet<>();
+        for (String path : getConfiguredResolveFolders(RobotOptionsProvider.getInstance().getAdditionalResolveImport())) {
+            robotFiles.addAll(getAllFilesInFolder(file.getProject(), path));
+        }
+        for (String pythonPath : getConfiguredResolveFolders(RobotOptionsProvider.getInstance().getPythonPath())) {
+            robotFiles.addAll(getAllFilesInFolder(file.getProject(), pythonPath));
+        }
+        results.addAll(doResolveKeywordAll(file.getProject(), normalized, robotFiles, false));
+        return results;
+    }
+
+    /**
+     * Maps Robot Framework control-flow keywords (IF/ELSE, TRY/EXCEPT, RETURN, BREAK, ...)
+     * to their underlying keyword before resolution. Returns {@code null} for inputs
+     * that should not be resolved as keywords (e.g. lines containing '=').
+     */
+    @Nullable
+    private static String normalizeKeywordForResolution(@Nullable String keywordText) {
+        if (keywordText == null) {
+            return null;
+        }
+        if (IF_ELSE_PATTERN.matcher(keywordText).matches()) {
+            return "Run Keyword If";
+        }
+        if (TRY_EXCEPT_PATTERN.matcher(keywordText).matches()) {
+            return "Run Keyword And Ignore Error";
+        }
+        if (keywordText.equals("CONTINUE")) {
+            return "Continue For Loop";
+        }
+        if (keywordText.equals("BREAK")) {
+            return "Exit For Loop";
+        }
+        if (keywordText.equals("RETURN")) {
+            return "Return From Keyword";
+        }
+        if (keywordText.equals("VAR")) {
+            return "Set Variable";
+        }
+        if (keywordText.contains("=")) {
+            return null;
+        }
+        return keywordText;
+    }
+
+    /**
+     * Collects every keyword whose visible name matches {@code keywordText} across the
+     * given candidate files and (when {@code isIncludeBuiltin}) the implicit BuiltIn
+     * library. The order matches declaration / import order so the resulting chooser
+     * in IntelliJ shows candidates in the same order a user would read the source.
+     */
+    @NotNull
+    private static List<PsiElement> doResolveKeywordAll(Project project, String keywordText, Set<RobotFile> robotFiles, boolean isIncludeBuiltin) {
+        List<PsiElement> results = new ArrayList<>();
         Set<KeywordFile> importFiles = new HashSet<>();
         boolean includeTransitive = RobotOptionsProvider.getInstance().allowTransitiveImports();
         for (RobotFile robotFile : robotFiles) {
             ProgressManager.checkCanceled();
-            Optional<DefinedKeyword> match = robotFile.getDefinedKeyword(keywordText);
-            if (match.isPresent()) {
-                return match.get().reference();
-            }
-
+            collectMatchingKeywordReferences(robotFile.getDefinedKeywords(), keywordText, results);
             importFiles.addAll(robotFile.getImportedFiles(includeTransitive, isIncludeBuiltin));
         }
         for (KeywordFile imported : importFiles) {
             ProgressManager.checkCanceled();
             if (imported.getImportType() == ImportType.RESOURCE || imported.getImportType() == ImportType.LIBRARY) {
-                Optional<DefinedKeyword> match = imported.getDefinedKeyword(keywordText);
-                if (match.isPresent()) {
-                    return match.get().reference();
-                }
+                collectMatchingKeywordReferences(imported.getDefinedKeywords(), keywordText, results);
             }
         }
-        return null;
+        return results;
+    }
+
+    /**
+     * Scans a collection of defined keywords for those matching {@code keywordText}
+     * and appends their PSI references to {@code sink}, deduplicating by identity.
+     * Uses the canonical name match (preserving the original behavior), the
+     * Python-mapping fallback (so e.g. {@code foo_bar_baz} resolves from a Robot
+     * call of {@code Foo Bar Baz}), AND a direct case-insensitive name-equality
+     * fallback that bypasses the {@link PatternBuilder}-based regex. The last
+     * fallback matters because the regex is built from a Python function name
+     * (e.g. {@code get_current_date}) whose pattern only matches strings made
+     * of the same letters in the same order — it can miss Robot keywords whose
+     * text differs only by separators (extra spaces, tabs, underscores inside
+     * the wrong spot) or by short Robot-side aliases. The original
+     * single-result {@code KeywordFile.getDefinedKeyword(name)} path accepted
+     * those aliases; this helper restores that permissiveness so the
+     * "Multiple definitions found" chooser stays in sync with the original
+     * single-target behavior.
+     */
+    private static void collectMatchingKeywordReferences(@NotNull Collection<DefinedKeyword> keywords, @NotNull String keywordText, @NotNull List<PsiElement> sink) {
+        String mapped = PythonResolver.mapRobotKeywordToPythonFunction(keywordText);
+        boolean mappingChanged = !mapped.equals(keywordText);
+        String normalizedText = PatternUtil.functionToKeyword(keywordText).trim();
+        for (DefinedKeyword keyword : keywords) {
+            boolean matches = keyword.matches(keywordText)
+                    || (mappingChanged && keyword.matches(mapped))
+                    || matchesKeywordName(keyword, normalizedText)
+                    || (mappingChanged && matchesKeywordName(keyword, mapped));
+            if (!matches) {
+                continue;
+            }
+            PsiElement reference = keyword.reference();
+            if (reference == null || containsReference(sink, reference)) {
+                continue;
+            }
+            sink.add(reference);
+        }
+    }
+
+    /**
+     * Returns true when {@code keyword}'s canonical name equals {@code candidate}
+     * after normalizing both to lowercase and stripping the underscore-vs-space
+     * distinction Robot Framework itself treats as equivalent. This is the
+     * loose comparison that the original {@code KeywordFile.getDefinedKeyword}
+     * implementations relied on implicitly via their fall-through to
+     * {@code stream().filter(k -> k.matches(name))}.
+     */
+    private static boolean matchesKeywordName(@NotNull DefinedKeyword keyword, @NotNull String candidate) {
+        if (candidate == null || candidate.isEmpty()) {
+            return false;
+        }
+        String own = keyword.getKeywordName();
+        if (own == null || own.isEmpty()) {
+            return false;
+        }
+        return PatternUtil.functionToKeyword(own).trim().equalsIgnoreCase(PatternUtil.functionToKeyword(candidate).trim());
+    }
+
+    private static boolean containsReference(@NotNull List<PsiElement> sink, @NotNull PsiElement element) {
+        for (PsiElement existing : sink) {
+            if (existing.equals(element)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static List<RobotFile> getAllFilesInFolder(Project project, String folderPath) {
@@ -209,14 +334,32 @@ public class ResolverUtils {
 
     @Nullable
     public static PsiElement resolveVariableFromFile(@Nullable String variableText, @Nullable PsiFile file) {
+        List<PsiElement> all = resolveAllVariablesFromFile(variableText, file);
+        return all.isEmpty() ? null : all.get(0);
+    }
+
+    /**
+     * Multi-result variant of {@link #resolveVariableFromFile}. Returns every
+     * defined variable in the file whose name matches {@code variableText},
+     * preserving the order in which the definitions appear in the source. Used by
+     * poly-variant references so the IDE can show a chooser when a {@code ${VAR}}
+     * reference could point to several definitions (e.g. the same name set in
+     * Variables and Test Setup, or duplicated in imported resources).
+     */
+    @NotNull
+    public static List<PsiElement> resolveAllVariablesFromFile(@Nullable String variableText, @Nullable PsiFile file) {
         if (variableText == null || file == null || !(file instanceof RobotFile)) {
-            return null;
+            return Collections.emptyList();
         }
         RobotFile robotFile = (RobotFile) file;
         Collection<DefinedVariable> definedVariables = robotFile.getDefinedVariables();
+        List<PsiElement> results = new ArrayList<>();
         for (DefinedVariable variable : definedVariables) {
             if (variable.matches(variableText)) {
-                return variable.reference();
+                PsiElement ref = variable.reference();
+                if (ref != null) {
+                    results.add(ref);
+                }
             }
         }
         Matcher m = VARIABLE_BASENAME.matcher(variableText);
@@ -224,19 +367,36 @@ public class ResolverUtils {
             String baseName = m.group(1) + "}";
             for (DefinedVariable variable : definedVariables) {
                 if (variable.matches(baseName)) {
-                    return variable.reference();
+                    PsiElement ref = variable.reference();
+                    if (ref != null) {
+                        results.add(ref);
+                    }
                 }
             }
         }
-
-        return null;
+        return results;
     }
 
     @Nullable
     public static PsiElement resolveVariableFromStatement(@Nullable String variableText, @Nullable PsiElement parent,
                                                           boolean allowGlobalVariables) {
+        List<PsiElement> all = resolveAllVariablesFromStatement(variableText, parent, allowGlobalVariables);
+        return all.isEmpty() ? null : all.get(0);
+    }
+
+    /**
+     * Multi-result variant of {@link #resolveVariableFromStatement}. Returns every
+     * variable declaration reachable through the same scoping logic (defined-after
+     * the reference site inside the enclosing keyword, recursively walked keyword
+     * bodies, declared variables on the keyword, and the special numeric-literal
+     * case). The result list preserves source order so the IDE's chooser shows
+     * candidates in the order a user would read them.
+     */
+    @NotNull
+    public static List<PsiElement> resolveAllVariablesFromStatement(@Nullable String variableText, @Nullable PsiElement parent,
+                                                                    boolean allowGlobalVariables) {
         if (variableText == null || parent == null) {
-            return null;
+            return Collections.emptyList();
         }
         if (parent instanceof Argument || parent instanceof KeywordInvokable) {
             parent = parent.getParent();
@@ -246,6 +406,7 @@ public class ResolverUtils {
             parent = containingStatement;
             containingStatement = containingStatement.getParent();
         }
+        List<PsiElement> results = new ArrayList<>();
         if (containingStatement instanceof KeywordDefinition) {
             PsiElement[] children = containingStatement.getChildren();
             boolean seenParent = false;
@@ -260,25 +421,28 @@ public class ResolverUtils {
                 }
                 if (child instanceof DefinedVariable) {
                     if (((DefinedVariable) child).matches(variableText)) {
-                        return child;
+                        results.add(child);
                     }
-                } else if (child instanceof KeywordStatement) {
-                    PsiElement reference = allowGlobalVariables ? walkKeyword((KeywordStatement) child, variableText) : null;
+                } else if (child instanceof KeywordStatement && allowGlobalVariables) {
+                    PsiElement reference = walkKeyword((KeywordStatement) child, variableText);
                     if (reference != null) {
-                        return reference;
+                        results.add(reference);
                     }
                 }
             }
             for (DefinedVariable variable : ((KeywordDefinition) containingStatement).getDeclaredVariables()) {
                 if (variable.matches(variableText)) {
-                    return variable.reference();
+                    PsiElement ref = variable.reference();
+                    if (ref != null) {
+                        results.add(ref);
+                    }
                 }
             }
         }
         if (VARIABLE_IS_NUMBER.matcher(variableText).matches()) {
-            return parent;
+            results.add(parent);
         }
-        return null;
+        return results;
     }
 
     @Nullable
@@ -316,6 +480,15 @@ public class ResolverUtils {
             return null;
         }
         PsiElement resolved = reference.resolve();
+        if (resolved == null && reference instanceof PsiPolyVariantReference) {
+            // When the reference is poly-variant, take the first candidate so the
+            // recursive walk can continue into the chosen keyword's body. The user
+            // still gets the full chooser when they actually navigate.
+            ResolveResult[] results = ((PsiPolyVariantReference) reference).multiResolve(false);
+            if (results.length > 0) {
+                resolved = results[0].getElement();
+            }
+        }
         if (!(resolved instanceof KeywordDefinition) || !visitedKeywords.add(resolved)) {
             memo.put(statement, null);
             return null;

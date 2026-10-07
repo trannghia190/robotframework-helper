@@ -14,9 +14,12 @@ import com.jetbrains.python.psi.stubs.PyVariableNameIndex;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * @author mrubino
@@ -120,6 +123,94 @@ public class PythonResolver {
     }
 
     /**
+     * Like {@link #findClass}, but returns every {@link PyClass} that could plausibly
+     * resolve {@code name}, ordered by preference (canonical robot.libraries hits
+     * first, then exact qualified-name matches, then everything else in index
+     * order). Used by poly-variant references so that when multiple SDKs / venvs
+     * expose the same class the IDE can present a "Multiple definitions found"
+     * chooser instead of silently jumping to whichever hit the index returned first.
+     */
+    @NotNull
+    public static List<PyClass> findClasses(@NotNull String name, @NotNull Project project) {
+        String shortName = getShortName(name);
+        List<PyClass> ordered = new ArrayList<>();
+        Set<PyClass> seen = new HashSet<>();
+
+        // Priority 1 + 2: exact qualified-name matches (preferring robot.libraries).
+        List<PyClass> exact = findByQualifiedNameSafeAll(name, project);
+        for (PyClass hit : exact) {
+            if (seen.add(hit)) {
+                ordered.add(hit);
+            }
+        }
+        if (!name.startsWith("robot.libraries.")) {
+            for (PyClass hit : findByQualifiedNameSafeAll("robot.libraries." + name, project)) {
+                if (seen.add(hit)) {
+                    ordered.add(hit);
+                }
+            }
+        }
+        // Priority 3: candidates that match the short name. Reuse the same priority
+        // chain as the single-result path so the chooser shows the "canonical" hit
+        // first while still exposing any robot.libraries shadow. Stubs are filtered
+        // here too: PyClassNameIndex.find(shortName, project, true) returns
+        // typeshed classes for every type with a matching simple name (e.g. an
+        // `openpyxl.descriptors.base.DateTime` class for a `Library DateTime` import),
+        // and we must not let those reach the chooser.
+        Collection<PyClass> classes = safeFindClass(shortName, project);
+        for (PyClass hit : classes) {
+            if (isStubClass(hit)) {
+                continue;
+            }
+            if (seen.add(hit)) {
+                ordered.add(hit);
+            }
+        }
+        return ordered;
+    }
+
+    /**
+     * Wraps {@code PyClassNameIndex.findByQualifiedName} in a read-action and returns
+     * every match (or empty when the call throws / yields nothing). Used by
+     * {@link #findClasses} to collect qualified-name candidates across attached SDKs.
+     */
+    @NotNull
+    private static List<PyClass> findByQualifiedNameSafeAll(@NotNull String qualifiedName, @NotNull Project project) {
+        return ReadAction.compute(() -> {
+            try {
+                List<PyClass> hits = PyClassNameIndex.findByQualifiedName(qualifiedName, project, GlobalSearchScope.allScope(project));
+                // Filter out auto-generated stubs (typeshed / PyCharm python_stubs).
+                // These would otherwise be returned before the real SDK classes and
+                // either pollute the chooser or — when only one survives — be picked
+                // as the sole target (e.g. openpyxl's typeshed `DateTime` instead of
+                // the real robot.libraries.DateTime module).
+                List<PyClass> real = new ArrayList<>(hits.size());
+                for (PyClass hit : hits) {
+                    if (!isStubClass(hit)) {
+                        real.add(hit);
+                    }
+                }
+                // Prefer the robot.libraries source layout (if any) but keep the others
+                // so the chooser shows them too — same logic as the single-result path.
+                List<PyClass> robotFirst = new ArrayList<>(real.size());
+                List<PyClass> rest = new ArrayList<>(real.size());
+                for (PyClass hit : real) {
+                    if (isInRobotLibrariesPath(hit)) {
+                        robotFirst.add(hit);
+                    } else {
+                        rest.add(hit);
+                    }
+                }
+                robotFirst.addAll(rest);
+                return robotFirst;
+            } catch (NullPointerException | ClassCastException e) {
+                e.printStackTrace();
+                return Collections.emptyList();
+            }
+        });
+    }
+
+    /**
      * Runs {@code PyClassNameIndex.findByQualifiedName} inside a read-action and returns
      * the first hit, or {@code null} if there is no match (or the call throws, mirroring
      * the defensive behavior of {@link #safeFindClass}).
@@ -132,14 +223,29 @@ public class PythonResolver {
                 if (hits.isEmpty()) {
                     return null;
                 }
+                // Skip auto-generated skeleton / typeshed stubs: PyCharm creates `.pyi`
+                // files in these directories for every imported type and the IDE ends
+                // up indexing classes there as if they were real source. Returning a
+                // stub would land the user on a misleading file (e.g. the openpyxl
+                // typeshed stub for `DateTime` instead of the real
+                // `robot.libraries.DateTime` module).
+                List<PyClass> real = new ArrayList<>(hits.size());
+                for (PyClass hit : hits) {
+                    if (!isStubClass(hit)) {
+                        real.add(hit);
+                    }
+                }
+                if (real.isEmpty()) {
+                    return null;
+                }
                 // Prefer a hit that lives under the robot.libraries package layout if
                 // multiple SDKs / venvs are attached (otherwise any of them is fine).
-                for (PyClass hit : hits) {
+                for (PyClass hit : real) {
                     if (isInRobotLibrariesPath(hit)) {
                         return hit;
                     }
                 }
-                return hits.get(0);
+                return real.get(0);
             } catch (NullPointerException | ClassCastException e) {
                 e.printStackTrace();
                 return null;
@@ -222,6 +328,38 @@ public class PythonResolver {
         // Normalize Windows backslashes; case-insensitive on Windows-style paths.
         String normalized = path.replace('\\', '/').toLowerCase(java.util.Locale.ROOT);
         return normalized.contains("robot/libraries/");
+    }
+
+    /**
+     * Returns true if the given class's containing file lives inside one of the
+     * Python plugin's auto-generated skeleton directories (PyCharm creates these
+     * stubs for every type that lacks a real source file). They are not
+     * authoritative and must not win resolution over real SDK sources. Specifically
+     * a class named {@code DateTime} from a typeshed stub for
+     * {@code openpyxl.descriptors.base} would otherwise be picked before the real
+     * {@code robot.libraries.DateTime} module.
+     */
+    private static boolean isStubPath(@Nullable String path) {
+        if (path == null) {
+            return false;
+        }
+        String normalized = path.replace('\\', '/').toLowerCase(java.util.Locale.ROOT);
+        return normalized.contains("/python_stubs/")
+                || normalized.contains("/typeshed/stubs/")
+                || normalized.contains("/typeshed-fallback/")
+                || normalized.contains("/helpers/typeshed/");
+    }
+
+    private static boolean isStubClass(@Nullable PyClass pyClass) {
+        if (pyClass == null) {
+            return false;
+        }
+        PsiFile containingFile = pyClass.getContainingFile();
+        if (containingFile == null) {
+            return false;
+        }
+        VirtualFile vf = containingFile.getVirtualFile();
+        return vf != null && isStubPath(vf.getPath());
     }
 
     @NotNull

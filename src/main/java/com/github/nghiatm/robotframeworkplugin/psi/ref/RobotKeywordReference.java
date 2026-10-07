@@ -8,12 +8,16 @@ import com.github.nghiatm.robotframeworkplugin.psi.util.PerformanceEntity;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiElement;
+import com.intellij.psi.PsiElementResolveResult;
+import com.intellij.psi.PsiFile;
 import com.intellij.psi.PsiManager;
-import com.intellij.psi.PsiReferenceBase;
+import com.intellij.psi.PsiPolyVariantReferenceBase;
+import com.intellij.psi.ResolveResult;
 import com.intellij.util.IncorrectOperationException;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
 import java.util.Locale;
 
 import static com.github.nghiatm.robotframeworkplugin.psi.RobotProjectData.ResolutionCacheValue;
@@ -21,46 +25,86 @@ import static com.github.nghiatm.robotframeworkplugin.psi.RobotProjectData.Resol
 /**
  * @author mrubino
  */
-public class RobotKeywordReference extends PsiReferenceBase<KeywordInvokable> {
+public class RobotKeywordReference extends PsiPolyVariantReferenceBase<KeywordInvokable> {
     private static final String KEYWORD_CACHE_PREFIX = "keyword:";
 
     public RobotKeywordReference(@NotNull KeywordInvokable element) {
         super(element, false);
     }
 
-    @Nullable
+    /**
+     * Returns every PSI element this reference may resolve to. When more than one
+     * match is found, IntelliJ's standard navigation handler shows the
+     * "Multiple definitions found" chooser so the user can pick the intended one
+     * (e.g. when two Python libraries expose the same keyword name, or when a
+     * BuiltIn keyword shadows a user-defined one). When there is exactly one
+     * match, the inherited {@link PsiPolyVariantReferenceBase#resolve()} returns
+     * it directly. When there are zero matches, both {@link #resolve()} and the
+     * inherited navigation return null.
+     */
+    @NotNull
     @Override
-    public PsiElement resolve() {
+    public ResolveResult[] multiResolve(boolean incompleteCode) {
         KeywordInvokable element = getElement();
         String keyword = element.getPresentableText();
-        PerformanceCollector debug = new PerformanceCollector((PerformanceEntity) element, "resolve");
+        PerformanceCollector debug = new PerformanceCollector((PerformanceEntity) element, "multiResolve");
         try {
             RobotProjectData projectData = RobotProjectData.getInstance(element.getProject());
             String cacheKey = buildCacheKey(element, keyword);
             ResolutionCacheValue cachedResult = projectData.getResolutionFromCache(cacheKey);
             if (cachedResult.isPresent()) {
-                return cachedResult.getElement();
+                PsiElement cached = cachedResult.getElement();
+                return cached == null
+                        ? ResolveResult.EMPTY_ARRAY
+                        : PsiElementResolveResult.createResults(cached);
             }
 
-            PsiElement result = ResolverUtils.resolveKeywordFromFile(keyword,
-                    PsiManager.getInstance(element.getProject()).findFile(element.getContainingFile().getVirtualFile()));
-            if (result instanceof KeywordDefinitionImpl) {
-                ((KeywordDefinitionImpl) result).setKeywordRef(element);
+            PsiFile containingFile = PsiManager.getInstance(element.getProject())
+                    .findFile(element.getContainingFile().getVirtualFile());
+            List<PsiElement> results = ResolverUtils.resolveAllKeywordsFromFile(keyword, containingFile);
+            // Mark every resolved keyword as having this invokable as its back-reference,
+            // matching the original single-resolution behavior.
+            for (PsiElement result : results) {
+                if (result instanceof KeywordDefinitionImpl) {
+                    ((KeywordDefinitionImpl) result).setKeywordRef(element);
+                }
             }
-            // Only cache successful resolutions. Caching `null` would poison the
-            // negative-resolution cache (see RobotProjectData.cacheResolution), making
-            // the keyword permanently unresolvable until the user manually invalidates
-            // caches — even after the underlying issue (e.g. Python SDK indexing on
-            // 2026.x returning a stale `BuiltIn` class) is fixed by re-resolution.
-            if (result != null) {
-                projectData.cacheResolution(cacheKey, result);
+            if (results.isEmpty()) {
+                // Same null-poisoning guard as the previous resolve(): do NOT cache
+                // the absence, otherwise the next attempt would return null from
+                // the negative cache even after the underlying issue is fixed.
+                return ResolveResult.EMPTY_ARRAY;
             }
-            return result;
+            // Cache the unique match only. When there are multiple, fall through to
+            // the inherited resolve() so the chooser can fire every time and the
+            // call doesn't store a possibly-stale snapshot.
+            if (results.size() == 1) {
+                projectData.cacheResolution(cacheKey, results.get(0));
+            }
+            return PsiElementResolveResult.createResults(results);
         } catch (Exception e) {
-            return null;
+            return ResolveResult.EMPTY_ARRAY;
         } finally {
             debug.complete();
         }
+    }
+
+    /**
+     * Single-resolution entry point. Mirrors the original behavior: returns the
+     * unique match when exactly one exists, otherwise {@code null} so the IDE falls
+     * through to {@link #multiResolve} and shows its standard "Multiple definitions
+     * found" chooser. We do NOT call {@code super.resolve()} because that path
+     * bypasses the {@code setKeywordRef} side-effect we still need for callers
+     * other than navigation (find usages, variable highlighting, …).
+     */
+    @Nullable
+    @Override
+    public PsiElement resolve() {
+        ResolveResult[] results = multiResolve(false);
+        if (results.length == 1) {
+            return results[0].getElement();
+        }
+        return null;
     }
 
     @Override

@@ -10,14 +10,19 @@ import com.intellij.psi.PsiFile;
 import com.intellij.psi.search.FilenameIndex;
 import com.intellij.psi.search.GlobalSearchScope;
 import com.intellij.psi.search.ProjectScope;
+import com.jetbrains.python.psi.PyClass;
 import com.jetbrains.python.psi.PyFile;
 import com.jetbrains.python.psi.stubs.PyModuleNameIndex;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 import static com.github.nghiatm.robotframeworkplugin.psi.RobotProjectData.ResolutionCacheValue;
 
@@ -160,6 +165,21 @@ public class RobotFileManager {
             return result;
         }
 
+        // Look up `robot.libraries.<Library>` first. The standard Robot Framework
+        // libraries (DateTime, String, BuiltIn, …) are modules of functions, not
+        // classes, so PyClassNameIndex cannot find them; a bare `PyModuleNameIndex
+        // .find(library)` may also pick the wrong module when another SDK exports
+        // a module with the same name. The fully-qualified name is unambiguous
+        // when the user has Robot Framework installed.
+        if (!library.startsWith("robot.libraries.")) {
+            List<PyFile> robotModule = PyModuleNameIndex.find("robot.libraries." + library, project, true);
+            if (!robotModule.isEmpty()) {
+                result = robotModule.get(0);
+                addToCache(result, library);
+                return result;
+            }
+        }
+
         debug(library, "Attempting class search (python)", project);
         result = PythonResolver.findClass(library, project);
         if (result != null) {
@@ -201,6 +221,128 @@ public class RobotFileManager {
             addToCache(result, library);
         }
         return result;
+    }
+
+    /**
+     * Multi-result variant of {@link #findPython}. Walks the same resolution tiers
+     * (Python class index, Python module index, project file, global file,
+     * pythonpath) but accumulates every match instead of stopping at the first.
+     * Used by poly-variant references so the IDE can present a "Multiple
+     * definitions found" chooser when the same Python import name resolves to
+     * more than one candidate across attached SDKs / venvs. The first element is
+     * always the same class the legacy {@link #findPython} would have returned, so
+     * callers that only consume {@code results.get(0)} see no behavior change.
+     */
+    @NotNull
+    public static List<PsiElement> findPythonAll(@Nullable String library, @NotNull Project project,
+                                                 @NotNull PsiElement originalElement) {
+        LogUtil.debug("Start findPythonAll: " + library, "RobotFileManager", "findPythonAll", project);
+        if (library == null) {
+            return Collections.emptyList();
+        }
+        library = replacePredefinedVariables(library, project);
+        // We deliberately skip the single-result cache here: it stores the
+        // first hit the legacy `findPython` ever produced for this name, but
+        // `findPythonAll` needs to surface every candidate so the IDE's
+        // "Multiple definitions found" chooser can fire. The cache also
+        // poisons a stale single-element result when the underlying SDK
+        // indexing changes (e.g. a new venv is attached). Re-running the
+        // multi-tier search is cheap relative to the wrong-navigation cost.
+        List<PsiElement> results = new ArrayList<>();
+        Set<PsiElement> seen = new HashSet<>();
+        LogUtil.debug("findPythonAll entry: " + library, "RobotFileManager", "findPythonAll", project);
+
+        // Tier 0: the canonical `robot.libraries.<Library>` module, which is what
+        // `Library <X>` in a Robot file maps to for the standard Robot Framework
+        // libraries (BuiltIn, Collections, DateTime, OperatingSystem, Screenshot,
+        // String, Telnet, XML, …). These libraries expose a *module* of functions
+        // — there is no class — so PyClassNameIndex never matches them, and a
+        // bare `PyModuleNameIndex.find(library, project, true)` for the short name
+        // may also fail to surface the right module when other SDKs happen to
+        // export a class with the same name (e.g. `click.types.DateTime`,
+        // `openpyxl.descriptors.base.DateTime`, `sqlalchemy.sqltypes.DateTime`).
+        // Looking up the fully-qualified module name first guarantees the real
+        // Robot library wins when it is installed.
+        if (!library.startsWith("robot.libraries.")) {
+            List<PyFile> tier0 = PyModuleNameIndex.find("robot.libraries." + library, project, true);
+            LogUtil.debug("Tier 0 (FQ module) found " + tier0.size() + " hits for " + library, "RobotFileManager", "findPythonAll", project);
+            for (PyFile hit : tier0) {
+                if (seen.add(hit)) {
+                    results.add(hit);
+                }
+            }
+        }
+        // Tier 1: Python class index (every candidate, deduped, stubs filtered out
+        // inside findClasses).
+        List<PyClass> tier1 = PythonResolver.findClasses(library, project);
+        LogUtil.debug("Tier 1 (classes) found " + tier1.size() + " hits for " + library, "RobotFileManager", "findPythonAll", project);
+        for (PyClass hit : tier1) {
+            if (seen.add(hit)) {
+                results.add(hit);
+            }
+        }
+        // Tier 2: Python module index for the bare name — picks up cases where the
+        // library is a plain module (e.g. `Library SomeLib` where SomeLib is a
+        // user-defined module rather than a class).
+        List<PyFile> moduleHits = PyModuleNameIndex.find(library, project, true);
+        for (PyFile hit : moduleHits) {
+            if (seen.add(hit)) {
+                results.add(hit);
+            }
+        }
+        // Tier 3: filesystem fallbacks (only meaningful if the previous tiers found
+        // nothing; otherwise they'd produce duplicates of the same PsiFile).
+        if (results.isEmpty()) {
+            String mod = library.replaceAll("\\.py$", "");
+            if (!mod.contains("/")) {
+                mod = mod.replaceAll("\\.", "\\/");
+            }
+            while (mod.contains("//")) {
+                mod = mod.replace("//", "/");
+            }
+            if (mod.endsWith("/")) {
+                mod += "__init__.py";
+            }
+            String[] file = getFilename(mod, ".py");
+            PsiElement fromProject = findProjectFile(library, file[0], file[1], project, originalElement);
+            if (fromProject != null && seen.add(fromProject)) {
+                results.add(fromProject);
+            }
+            PsiElement fromGlobal = findGlobalFile(library, file[0], file[1], project, originalElement);
+            if (fromGlobal != null && seen.add(fromGlobal)) {
+                results.add(fromGlobal);
+            }
+            PsiElement fromPythonPath = findWithPythonPath(library, project, originalElement, file);
+            if (fromPythonPath != null && seen.add(fromPythonPath)) {
+                results.add(fromPythonPath);
+            }
+        }
+        if (!results.isEmpty()) {
+            // Deliberately do NOT write results.get(0) back to the single-result
+            // cache. The legacy `findPython` path is what populates that cache,
+            // and overwriting it here would cause the next call to
+            // `RobotArgumentReference.resolve()` to skip multi-resolve and
+            // return whatever `findPythonAll` happened to put first — which
+            // may not be the same as what the single-result heuristic would
+            // have picked. The first-arg wins semantics for the
+            // single-result cache are preserved.
+        }
+        // Diagnostic: log every result so the user can see why the chooser
+        // appears (or doesn't) for `Library X`. Helpful when debugging which
+        // tier produced which candidate.
+        StringBuilder sb = new StringBuilder("findPythonAll '").append(library).append("' -> ").append(results.size()).append(" result(s):");
+        for (PsiElement r : results) {
+            sb.append("\n  - ");
+            if (r instanceof PyClass) {
+                sb.append("PyClass ").append(((PyClass) r).getQualifiedName());
+            } else if (r instanceof PyFile) {
+                sb.append("PyFile ").append(((PyFile) r).getName());
+            } else {
+                sb.append(r.getClass().getSimpleName()).append(" ").append(r.getContainingFile().getName());
+            }
+        }
+        LogUtil.debug(sb.toString(), "RobotFileManager", "findPythonAll", project);
+        return results;
     }
 
     @Nullable

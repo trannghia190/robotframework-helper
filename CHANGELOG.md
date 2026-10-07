@@ -1,3 +1,11 @@
+## [1.2.10.3]
+### Fixed
+- Show a "Multiple definitions found" chooser when a keyword call (`Run Keyword And Return Status`), an import name (`Library SomeName`), or a variable reference (`${SOME_VAR}`) resolves to more than one definition across attached SDKs, venvs, or imported resources. `RobotKeywordReference`, `RobotArgumentReference`, and `RobotVariableReference` are now poly-variant (`PsiPolyVariantReferenceBase`) and a new `RobotGotoDeclarationHandler` extension bridges them into IntelliJ 2024.2+'s modern Ctrl+Click pipeline so the chooser actually appears.
+- Stop mis-resolving `Library DateTime` to the typeshed stub class `openpyxl.descriptors.base.DateTime` (or any other PyCharm-generated skeleton stub) when no real class is found. The Python class and module indices now skip auto-generated stubs in `python_stubs/`, `typeshed/stubs/`, `typeshed-fallback/`, and the IDE's bundled `helpers/typeshed/`, so resolution lands on the real `robot.libraries.DateTime` module instead.
+- Promote the standard `robot.libraries.<Name>` module lookup to first priority in `RobotFileManager.findPython` and `findPythonAll`. Without this, the resolver could pick a non-robot class (e.g. `click.types.DateTime`) sharing the same short name as a standard Robot library.
+- Register every candidate from a `Library X` import (not just the first one) as a keyword source. Previously `HeadingImpl.collectImportFiles` called `resolveImport` which collapses poly-variant references to a single result; now it calls `resolveImportAll` so two libraries sharing `X` actually feed the multi-resolution chooser for both the import line and the keyword calls inside the suite.
+- Stop flagging keywords and variables that have multiple valid definitions as "definition not found". The `RobotKeywordNotFound` and `RobotVariableNotFound` inspections now call `multiResolve(false)` on poly-variant references and treat any non-empty result as "found", instead of relying on `resolve()` (which deliberately returns null on 2+ candidates to enable the chooser).
+
 ## [1.2.10.2]
 ### Fixed
 - Fix issue #22

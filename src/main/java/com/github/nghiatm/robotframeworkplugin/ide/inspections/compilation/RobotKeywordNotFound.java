@@ -6,7 +6,9 @@ import com.github.nghiatm.robotframeworkplugin.psi.element.KeywordInvokable;
 import com.intellij.codeInspection.LocalInspectionToolSession;
 import com.intellij.openapi.util.Key;
 import com.intellij.psi.PsiElement;
+import com.intellij.psi.PsiPolyVariantReference;
 import com.intellij.psi.PsiReference;
+import com.intellij.psi.ResolveResult;
 import org.jetbrains.annotations.Nls;
 import org.jetbrains.annotations.NotNull;
 
@@ -60,7 +62,21 @@ public class RobotKeywordNotFound extends SimpleRobotInspection {
         }
 
         PsiReference reference = element.getReference();
-        if (reference != null && reference.resolve() != null) {
+        // For poly-variant references we cannot rely on `resolve()` alone:
+        // `PsiPolyVariantReferenceBase.resolve()` returns `null` whenever the
+        // resolution produces 2+ candidates so the IDE can show its "Multiple
+        // definitions found" chooser. A keyword that resolves to N>1
+        // definitions is *not* "undefined", and the inspection must not
+        // underline it as such.
+        if (reference instanceof PsiPolyVariantReference) {
+            ResolveResult[] results = ((PsiPolyVariantReference) reference).multiResolve(false);
+            if (results.length > 0) {
+                if (sessionCache != null) {
+                    sessionCache.add(text);
+                }
+                return true;
+            }
+        } else if (reference != null && reference.resolve() != null) {
             if (sessionCache != null) {
                 sessionCache.add(text);
             }
