@@ -3,6 +3,7 @@ package com.github.nghiatm.robotframeworkplugin.ide.inspections.compilation;
 import com.github.nghiatm.robotframeworkplugin.RobotBundle;
 import com.github.nghiatm.robotframeworkplugin.ide.inspections.SimpleRobotInspection;
 import com.github.nghiatm.robotframeworkplugin.psi.element.KeywordInvokable;
+import com.github.nghiatm.robotframeworkplugin.psi.util.PatternUtil;
 import com.intellij.codeInspection.LocalInspectionToolSession;
 import com.intellij.openapi.util.Key;
 import com.intellij.psi.PsiElement;
@@ -46,6 +47,13 @@ public class RobotKeywordNotFound extends SimpleRobotInspection {
 
         String text = ((KeywordInvokable) element).getPresentableText();
         if (SKIP_PATTERN.matcher(text).matches()) {
+            return true;
+        }
+        // Robot Framework allows a setup or teardown keyword to be given as a
+        // variable (e.g. `Suite Setup    ${SETUP}`), in which case the keyword is
+        // only known at runtime. The lexer emits a KEYWORD token for it, so it
+        // would otherwise be reported as an undefined keyword.
+        if (PatternUtil.isVariableText(text)) {
             return true;
         }
 

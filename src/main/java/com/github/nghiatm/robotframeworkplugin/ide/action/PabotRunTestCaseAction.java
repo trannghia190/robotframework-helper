@@ -70,7 +70,7 @@ public class PabotRunTestCaseAction extends RunTestCaseAction {
             PsiElement parentElement = element.getParent();
 
             if (parentElement != null) {
-                if (parentElement.getText().trim().toLowerCase().startsWith("[tags]")) {
+                if (isTagElement(element)) {
                     //show when click to tag
                     enableAndShowAction(e, element.getText(), "Run with tag ");
                     return;
@@ -191,7 +191,7 @@ public class PabotRunTestCaseAction extends RunTestCaseAction {
         if (parentElement != null) {
             result += getGeneralParams(project, numberOfProcesses, isTestLevelSplit);
 
-            if (parentElement.getText().trim().toLowerCase().startsWith("[tags]")) {
+            if (isTagElement(psiElement)) {
                 result += " -i \"" + psiElement.getText() + "\" " + sourcePath;
             } else if (isTestCaseChildren(psiElement)) {
                 String testName = StringUtils.isEmpty(getTestCaseName(psiElement)) ? "*" : getTestCaseName(psiElement);

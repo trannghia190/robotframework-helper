@@ -2,6 +2,7 @@ package com.github.nghiatm.robotframeworkplugin.ide.execution;
 
 import com.github.nghiatm.robotframeworkplugin.ide.config.RobotOptionsProvider;
 import com.github.nghiatm.robotframeworkplugin.ide.execution.debugpy.PydevdFilesExtractor;
+import com.github.nghiatm.robotframeworkplugin.psi.util.RobotUtil;
 import com.intellij.execution.CantRunException;
 import com.intellij.execution.DefaultExecutionResult;
 import com.intellij.execution.ExecutionException;
@@ -13,7 +14,6 @@ import com.intellij.execution.filters.TextConsoleBuilder;
 import com.intellij.execution.filters.TextConsoleBuilderFactory;
 import com.intellij.execution.filters.UrlFilter;
 import com.intellij.execution.process.KillableColoredProcessHandler;
-import com.intellij.execution.process.OSProcessHandler;
 import com.intellij.execution.process.ProcessEvent;
 import com.intellij.execution.process.ProcessHandler;
 import com.intellij.execution.process.ProcessListener;
@@ -22,12 +22,14 @@ import com.intellij.execution.runners.ExecutionEnvironment;
 import com.intellij.execution.runners.ProgramRunner;
 import com.intellij.execution.ui.ConsoleView;
 import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.module.Module;
 import com.intellij.openapi.module.ModuleManager;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.projectRoots.Sdk;
 import com.intellij.openapi.roots.ProjectRootManager;
 import com.intellij.openapi.util.Key;
+import com.intellij.psi.PsiFile;
 import com.intellij.util.io.BaseOutputReader;
 import com.jetbrains.python.sdk.PythonSdkUtil;
 import org.apache.commons.lang3.StringUtils;
@@ -208,6 +210,15 @@ public class RobotRunProfileState extends CommandLineState implements ProcessLis
             cmd.add(testName);
         }
 
+        // custom suite name declared by the `Name` setting. When the suite renames
+        // itself, the path alone no longer identifies it, so the name is passed
+        // explicitly with --suite.
+        String suiteName = resolveSuiteName(project);
+        if (StringUtils.isNotBlank(suiteName)) {
+            cmd.add("--suite");
+            cmd.add(suiteName);
+        }
+
         // additional args from run configuration editor
         String additionalArgs = config.additionalArgs;
         if (StringUtils.isNotBlank(additionalArgs)) {
@@ -226,6 +237,7 @@ public class RobotRunProfileState extends CommandLineState implements ProcessLis
         }
 
         GeneralCommandLine commandLine = new GeneralCommandLine(cmd);
+
 
         // Set the workdir only for non-WSL projects. For WSL/remote SDKs
         // the host-side basePath does not exist on the local host; the
@@ -255,6 +267,52 @@ public class RobotRunProfileState extends CommandLineState implements ProcessLis
         }
 
         return commandLine;
+    }
+
+    /**
+     * Resolves the custom suite name declared by the {@code Name} setting of the
+     * suite that is about to run.
+     * <p>
+     * The name is read from the file at run time rather than cached in the run
+     * configuration, so renaming the suite takes effect immediately without
+     * recreating the configuration. When the file cannot be read, the name stored
+     * in the configuration is used as a fallback.
+     *
+     * @param project the project the suite belongs to.
+     * @return the suite name, or an empty string when the suite does not declare one.
+     */
+    @NotNull
+    private String resolveSuiteName(@NotNull Project project) {
+        // --suite is a Robot Framework option. Pabot has its own command line
+        // handling and rejects options it does not know, so the flag is only
+        // emitted for the plain robot runner.
+        String module = (config.scriptModule != null && !config.scriptModule.isEmpty())
+                ? config.scriptModule : "robot.run";
+        if (!"robot.run".equals(module)) {
+            return "";
+        }
+        String suitePath = config.suitePath;
+        if (StringUtils.isBlank(suitePath)) {
+            return StringUtils.defaultString(config.suiteName);
+        }
+        // --suite selects a single suite, so it only makes sense when exactly one
+        // suite is executed. With several paths the flag would filter across all
+        // of them and could silently drop the other suites' tests.
+        if (suitePath.contains("\n")) {
+            return "";
+        }
+        try {
+            String declared = ReadAction.compute(() -> {
+                PsiFile psiFile = RobotUtil.findSuiteFile(project, suitePath.trim());
+                return RobotUtil.getSuiteName(psiFile);
+            });
+            if (StringUtils.isNotBlank(declared)) {
+                return declared;
+            }
+        } catch (Exception e) {
+            // Fall through to the value stored in the configuration.
+        }
+        return StringUtils.defaultString(config.suiteName);
     }
 
     // ── console ───────────────────────────────────────────────────────────────

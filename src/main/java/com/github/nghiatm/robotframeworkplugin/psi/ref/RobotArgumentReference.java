@@ -67,13 +67,6 @@ public class RobotArgumentReference extends PsiPolyVariantReferenceBase<Argument
             if (results.isEmpty()) {
                 return ResolveResult.EMPTY_ARRAY;
             }
-            // Diagnostic: log what multiResolve is producing so the user can see
-            // exactly which candidates reach the chooser. Particularly useful
-            // when `Library X` jumps to a single target instead of opening the
-            // chooser as expected.
-            com.github.nghiatm.robotframeworkplugin.psi.util.LogUtil.debug(
-                    "RobotArgumentReference.multiResolve '" + presentableText + "' -> " + results.size() + " result(s)",
-                    "RobotArgumentReference", "multiResolve", arg.getProject());
             return PsiElementResolveResult.createResults(results);
         } catch (Exception e) {
             return ResolveResult.EMPTY_ARRAY;

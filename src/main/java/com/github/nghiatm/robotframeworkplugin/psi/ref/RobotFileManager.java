@@ -250,7 +250,6 @@ public class RobotFileManager {
         // multi-tier search is cheap relative to the wrong-navigation cost.
         List<PsiElement> results = new ArrayList<>();
         Set<PsiElement> seen = new HashSet<>();
-        LogUtil.debug("findPythonAll entry: " + library, "RobotFileManager", "findPythonAll", project);
 
         // Tier 0: the canonical `robot.libraries.<Library>` module, which is what
         // `Library <X>` in a Robot file maps to for the standard Robot Framework
@@ -264,9 +263,7 @@ public class RobotFileManager {
         // Looking up the fully-qualified module name first guarantees the real
         // Robot library wins when it is installed.
         if (!library.startsWith("robot.libraries.")) {
-            List<PyFile> tier0 = PyModuleNameIndex.find("robot.libraries." + library, project, true);
-            LogUtil.debug("Tier 0 (FQ module) found " + tier0.size() + " hits for " + library, "RobotFileManager", "findPythonAll", project);
-            for (PyFile hit : tier0) {
+            for (PyFile hit : PyModuleNameIndex.find("robot.libraries." + library, project, true)) {
                 if (seen.add(hit)) {
                     results.add(hit);
                 }
@@ -274,9 +271,7 @@ public class RobotFileManager {
         }
         // Tier 1: Python class index (every candidate, deduped, stubs filtered out
         // inside findClasses).
-        List<PyClass> tier1 = PythonResolver.findClasses(library, project);
-        LogUtil.debug("Tier 1 (classes) found " + tier1.size() + " hits for " + library, "RobotFileManager", "findPythonAll", project);
-        for (PyClass hit : tier1) {
+        for (PyClass hit : PythonResolver.findClasses(library, project)) {
             if (seen.add(hit)) {
                 results.add(hit);
             }
@@ -327,21 +322,6 @@ public class RobotFileManager {
             // have picked. The first-arg wins semantics for the
             // single-result cache are preserved.
         }
-        // Diagnostic: log every result so the user can see why the chooser
-        // appears (or doesn't) for `Library X`. Helpful when debugging which
-        // tier produced which candidate.
-        StringBuilder sb = new StringBuilder("findPythonAll '").append(library).append("' -> ").append(results.size()).append(" result(s):");
-        for (PsiElement r : results) {
-            sb.append("\n  - ");
-            if (r instanceof PyClass) {
-                sb.append("PyClass ").append(((PyClass) r).getQualifiedName());
-            } else if (r instanceof PyFile) {
-                sb.append("PyFile ").append(((PyFile) r).getName());
-            } else {
-                sb.append(r.getClass().getSimpleName()).append(" ").append(r.getContainingFile().getName());
-            }
-        }
-        LogUtil.debug(sb.toString(), "RobotFileManager", "findPythonAll", project);
         return results;
     }
 

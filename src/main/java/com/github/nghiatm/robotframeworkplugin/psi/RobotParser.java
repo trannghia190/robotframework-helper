@@ -148,7 +148,17 @@ public class RobotParser implements PsiParser {
                 }
             } else if ((type == RobotTokenTypes.ARGUMENT || type == RobotTokenTypes.VARIABLE) &&
                     builder.rawLookup(1) != RobotTokenTypes.KEYWORD) {
+                // An argument that starts a statement is a condition of a control
+                // structure (e.g. the `${x} == 1` of an IF). It is a statement of
+                // its own and must not be merged with the keyword call that follows
+                // it, otherwise the condition would show up as an argument of that
+                // keyword.
+                boolean isCondition = !seenKeyword && isConditionArgument(builder);
                 parseWith(builder, RobotTokenTypes.ARGUMENT);
+                if (isCondition) {
+                    keywordStatementMarker.done(rootType);
+                    return keywordStatementMarker;
+                }
             } else if (type == RobotTokenTypes.VARIABLE_DEFINITION) {
                 if (seenKeyword) {
                     break;
@@ -188,6 +198,38 @@ public class RobotParser implements PsiParser {
         IElementType next = builder.rawLookup(1);
         return next == type ||
                 allowEof && next == null;
+    }
+
+    /**
+     * Determines whether the argument that is about to be parsed is the condition of
+     * a control structure, e.g. the {@code ${x} == 1} of an {@code IF} statement.
+     * <p>
+     * The lexer emits the condition as an argument so that it is not mistaken for a
+     * keyword call. This method looks back at the text that precedes the argument to
+     * find the marker ({@code IF}, {@code ELSE IF} or {@code WHILE}).
+     *
+     * @param builder the builder positioned at the argument.
+     * @return true when the argument is a control structure condition.
+     */
+    private static boolean isConditionArgument(@NotNull PsiBuilder builder) {
+        CharSequence text = builder.getOriginalText();
+        int start = builder.getCurrentOffset();
+        int index = start - 1;
+        // Skip the whitespace between the marker and the condition.
+        while (index >= 0 && Character.isWhitespace(text.charAt(index))) {
+            index--;
+        }
+        int end = index + 1;
+        // Walk back over the marker itself.
+        while (index >= 0 && !Character.isWhitespace(text.charAt(index))) {
+            index--;
+        }
+        int markerStart = index + 1;
+        if (markerStart >= end) {
+            return false;
+        }
+        String marker = text.subSequence(markerStart, end).toString().trim().toUpperCase(java.util.Locale.ROOT);
+        return "IF".equals(marker) || "ELSE IF".equals(marker) || "WHILE".equals(marker);
     }
 
     private static void parseKeyword(@NotNull PsiBuilder builder) {

@@ -2,8 +2,8 @@ package com.github.nghiatm.robotframeworkplugin.psi;
 
 import org.jetbrains.annotations.NotNull;
 
-import java.util.HashSet;
 import java.util.Set;
+import java.util.TreeSet;
 
 /**
  * @author yole
@@ -21,10 +21,19 @@ public class RobotKeywordProvider {
 
 
     private static final RobotKeywordTable KEYWORD_TABLE = new RobotKeywordTable();
-    private static final Set<String> GLOBAL_SETTINGS = new HashSet<String>();
-    private static final Set<String> SETTINGS_FOLLOWED_BY_KEYWORDS = new HashSet<String>();
-    private static final Set<String> SETTINGS_FOLLOWED_BY_STRINGS = new HashSet<String>();
-    private static final Set<String> SETTINGS_FOLLOWED_BY_VARIABLE_DEFINITIONS = new HashSet<String>();
+    /**
+     * Setting names recognized in the {@code *** Settings ***} section.
+     * <p>
+     * Robot Framework treats setting names case-insensitively ("Setting names are
+     * case-insensitive, but the format used above is recommended"), so this set is
+     * ordered with {@link String#CASE_INSENSITIVE_ORDER}. Using a plain hash set
+     * here made the lexer emit an {@code ERROR} token for the whole line whenever
+     * the user did not match the exact casing (e.g. {@code suite setup}).
+     */
+    private static final Set<String> GLOBAL_SETTINGS = new TreeSet<String>(String.CASE_INSENSITIVE_ORDER);
+    private static final Set<String> SETTINGS_FOLLOWED_BY_KEYWORDS = new TreeSet<String>(String.CASE_INSENSITIVE_ORDER);
+    private static final Set<String> SETTINGS_FOLLOWED_BY_STRINGS = new TreeSet<String>(String.CASE_INSENSITIVE_ORDER);
+    private static final Set<String> SETTINGS_FOLLOWED_BY_VARIABLE_DEFINITIONS = new TreeSet<String>(String.CASE_INSENSITIVE_ORDER);
 
     static {
         KEYWORD_TABLE.addSyntax(RobotTokenTypes.HEADING, "*** Settings ***");
@@ -47,15 +56,18 @@ public class RobotKeywordProvider {
         addRecommendation(RobotTokenTypes.HEADING, "*** Keywords ***", "Keywords");
         addRecommendation(RobotTokenTypes.HEADING, "*** Variables ***", "Variables");
 
+        KEYWORD_TABLE.addSyntax(RobotTokenTypes.SETTING, "Name");
         KEYWORD_TABLE.addSyntax(RobotTokenTypes.SETTING, "Suite Setup");
         KEYWORD_TABLE.addSyntax(RobotTokenTypes.SETTING, "Suite Precondition");
         KEYWORD_TABLE.addSyntax(RobotTokenTypes.SETTING, "Suite Teardown");
         KEYWORD_TABLE.addSyntax(RobotTokenTypes.SETTING, "Suite Post Condition");
+        KEYWORD_TABLE.addSyntax(RobotTokenTypes.SETTING, "Suite Postcondition");
         KEYWORD_TABLE.addSyntax(RobotTokenTypes.SETTING, "Test Timeout");
         KEYWORD_TABLE.addSyntax(RobotTokenTypes.SETTING, "Test Setup");
         KEYWORD_TABLE.addSyntax(RobotTokenTypes.SETTING, "Test Precondition");
         KEYWORD_TABLE.addSyntax(RobotTokenTypes.SETTING, "Test Teardown");
         KEYWORD_TABLE.addSyntax(RobotTokenTypes.SETTING, "Test Postcondition");
+        KEYWORD_TABLE.addSyntax(RobotTokenTypes.SETTING, "Test PostCondition");
         KEYWORD_TABLE.addSyntax(RobotTokenTypes.SETTING, "Test Template");
         KEYWORD_TABLE.addSyntax(RobotTokenTypes.SETTING, "Task Timeout");
         KEYWORD_TABLE.addSyntax(RobotTokenTypes.SETTING, "Task Setup");
@@ -63,9 +75,11 @@ public class RobotKeywordProvider {
         KEYWORD_TABLE.addSyntax(RobotTokenTypes.SETTING, "Task Template");
         KEYWORD_TABLE.addSyntax(RobotTokenTypes.SETTING, "Documentation");
         KEYWORD_TABLE.addSyntax(RobotTokenTypes.SETTING, "Metadata");
+        KEYWORD_TABLE.addSyntax(RobotTokenTypes.SETTING, "Test Tags");
+        KEYWORD_TABLE.addSyntax(RobotTokenTypes.SETTING, "Task Tags");
+        KEYWORD_TABLE.addSyntax(RobotTokenTypes.SETTING, "Keyword Tags");
         KEYWORD_TABLE.addSyntax(RobotTokenTypes.SETTING, "Force Tags");
         KEYWORD_TABLE.addSyntax(RobotTokenTypes.SETTING, "Default Tags");
-        // KEYWORD_TABLE.addSyntax(RobotTokenTypes.SETTING, "Test Timeout");
         KEYWORD_TABLE.addSyntax(RobotTokenTypes.SETTING, "Setup");
         KEYWORD_TABLE.addSyntax(RobotTokenTypes.SETTING, "Precondition");
         KEYWORD_TABLE.addSyntax(RobotTokenTypes.SETTING, "Teardown");
@@ -74,10 +88,14 @@ public class RobotKeywordProvider {
         KEYWORD_TABLE.addSyntax(RobotTokenTypes.SETTING, "Tags");
         KEYWORD_TABLE.addSyntax(RobotTokenTypes.SETTING, "Timeout");
 
+        addRecommendation(RobotTokenTypes.SETTING, "Name", "Name");
         addRecommendation(RobotTokenTypes.SETTING, "Documentation", "Documentation");
         addRecommendation(RobotTokenTypes.SETTING, "Metadata", "Metadata");
         addRecommendation(RobotTokenTypes.SETTING, "Suite Setup", "Suite Setup");
         addRecommendation(RobotTokenTypes.SETTING, "Suite Teardown", "Suite Teardown");
+        addRecommendation(RobotTokenTypes.SETTING, "Test Tags", "Test Tags");
+        addRecommendation(RobotTokenTypes.SETTING, "Task Tags", "Task Tags");
+        addRecommendation(RobotTokenTypes.SETTING, "Keyword Tags", "Keyword Tags");
         addRecommendation(RobotTokenTypes.SETTING, "Force Tags", "Force Tags");
         addRecommendation(RobotTokenTypes.SETTING, "Default Tags", "Default Tags");
         addRecommendation(RobotTokenTypes.SETTING, "Test Setup", "Test Setup");
@@ -133,34 +151,44 @@ public class RobotKeywordProvider {
         addRecommendation(RobotTokenTypes.GHERKIN, "Then", "Then");
         addRecommendation(RobotTokenTypes.GHERKIN, "And", "And");
 
+        GLOBAL_SETTINGS.add("Name");
+        GLOBAL_SETTINGS.add("Documentation");
+        GLOBAL_SETTINGS.add("Metadata");
         GLOBAL_SETTINGS.add("Suite Setup");
         GLOBAL_SETTINGS.add("Suite Precondition");
         GLOBAL_SETTINGS.add("Suite Teardown");
         GLOBAL_SETTINGS.add("Suite Postcondition");
+        GLOBAL_SETTINGS.add("Suite Post Condition");
         GLOBAL_SETTINGS.add("Test Setup");
         GLOBAL_SETTINGS.add("Task Setup");
         GLOBAL_SETTINGS.add("Test Precondition");
         GLOBAL_SETTINGS.add("Test Teardown");
         GLOBAL_SETTINGS.add("Task Teardown");
+        GLOBAL_SETTINGS.add("Test Postcondition");
         GLOBAL_SETTINGS.add("Test PostCondition");
         GLOBAL_SETTINGS.add("Test Template");
         GLOBAL_SETTINGS.add("Task Template");
-        GLOBAL_SETTINGS.add("Documentation");
-        GLOBAL_SETTINGS.add("Metadata");
-        GLOBAL_SETTINGS.add("Force Tags");
-        GLOBAL_SETTINGS.add("Default Tags");
         GLOBAL_SETTINGS.add("Test Timeout");
         GLOBAL_SETTINGS.add("Task Timeout");
+        GLOBAL_SETTINGS.add("Test Tags");
+        GLOBAL_SETTINGS.add("Task Tags");
+        GLOBAL_SETTINGS.add("Keyword Tags");
+        // Deprecated in Robot Framework 6.0 in favour of Test Tags / Task Tags, but
+        // still honored by the framework so we keep recognizing them.
+        GLOBAL_SETTINGS.add("Force Tags");
+        GLOBAL_SETTINGS.add("Default Tags");
 
         SETTINGS_FOLLOWED_BY_KEYWORDS.add("Suite Setup");
         SETTINGS_FOLLOWED_BY_KEYWORDS.add("Suite Precondition");
         SETTINGS_FOLLOWED_BY_KEYWORDS.add("Suite Teardown");
         SETTINGS_FOLLOWED_BY_KEYWORDS.add("Suite Postcondition");
+        SETTINGS_FOLLOWED_BY_KEYWORDS.add("Suite Post Condition");
         SETTINGS_FOLLOWED_BY_KEYWORDS.add("Test Setup");
         SETTINGS_FOLLOWED_BY_KEYWORDS.add("Task Setup");
         SETTINGS_FOLLOWED_BY_KEYWORDS.add("Test Precondition");
         SETTINGS_FOLLOWED_BY_KEYWORDS.add("Test Teardown");
         SETTINGS_FOLLOWED_BY_KEYWORDS.add("Task Teardown");
+        SETTINGS_FOLLOWED_BY_KEYWORDS.add("Test Postcondition");
         SETTINGS_FOLLOWED_BY_KEYWORDS.add("Test PostCondition");
         SETTINGS_FOLLOWED_BY_KEYWORDS.add("Test Template");
         SETTINGS_FOLLOWED_BY_KEYWORDS.add("Task Template");
@@ -175,13 +203,17 @@ public class RobotKeywordProvider {
         SETTINGS_FOLLOWED_BY_KEYWORDS.add("Template");
         SETTINGS_FOLLOWED_BY_KEYWORDS.add("[Template]");
 
+        SETTINGS_FOLLOWED_BY_STRINGS.add("Name");
         SETTINGS_FOLLOWED_BY_STRINGS.add("Documentation");
         SETTINGS_FOLLOWED_BY_STRINGS.add("[Documentation]");
         SETTINGS_FOLLOWED_BY_STRINGS.add("Metadata");
-        SETTINGS_FOLLOWED_BY_STRINGS.add("Force Tags");
-        SETTINGS_FOLLOWED_BY_STRINGS.add("Default Tags");
         SETTINGS_FOLLOWED_BY_STRINGS.add("Test Timeout");
         SETTINGS_FOLLOWED_BY_STRINGS.add("Task Timeout");
+        SETTINGS_FOLLOWED_BY_STRINGS.add("Test Tags");
+        SETTINGS_FOLLOWED_BY_STRINGS.add("Task Tags");
+        SETTINGS_FOLLOWED_BY_STRINGS.add("Keyword Tags");
+        SETTINGS_FOLLOWED_BY_STRINGS.add("Force Tags");
+        SETTINGS_FOLLOWED_BY_STRINGS.add("Default Tags");
         SETTINGS_FOLLOWED_BY_STRINGS.add("Tags");
         SETTINGS_FOLLOWED_BY_STRINGS.add("[Tags]");
         SETTINGS_FOLLOWED_BY_STRINGS.add("Return");

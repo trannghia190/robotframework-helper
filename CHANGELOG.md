@@ -1,3 +1,17 @@
+## [1.2.10.4]
+### Added
+- Show a documentation popup for user keywords defined in a `*** Keywords ***` section, in the same spirit as the Python plugin shows the signature and docstring of a Python function. Hovering a keyword now shows its name, its arguments (including default values), the `[Documentation]` text and the remaining bracket settings (`[Tags]`, `[Timeout]`, `[Setup]`, `[Teardown]`, `[Return]`). The new `RobotDocumentationProvider` is registered via the `lang.documentationProvider` extension point. Keywords imported from Python libraries are unaffected, since the Python plugin already documents them.
+- Support the `Name`, `Test Tags`, `Task Tags` and `Keyword Tags` settings in the `*** Settings ***` section. Previously these lines were flagged as errors by the lexer. The new `SettingType` enum classifies every recognized setting and `Setting` now exposes `getType()`, `getValue()`, `getTags()`, `getMetadata()` and `getSuiteName()`.
+- Use the custom suite name declared by the `Name` setting when running a suite: the run configuration now carries a `suiteName` and the Robot command line gets a matching `--suite` option. The name is read from the file at run time, so renaming the suite takes effect without recreating the configuration.
+- Offer "Run with tag" for tags declared in the suite-level tag settings (`Test Tags`, `Task Tags`, `Keyword Tags`) in addition to the `[Tags]` bracket setting, for both the regular and the Pabot run actions.
+
+### Fixed
+- Recognize setting names case-insensitively, as Robot Framework does. `suite setup` used to be flagged as an error because the settings vocabulary was matched with a case-sensitive set.
+- Recognize both the `Postcondition` and the `Post Condition` spellings of the `Suite` and `Test` postcondition settings. Only the former was accepted before, which made the latter an error.
+- Stop reporting the condition of an `IF`, `ELSE IF` or `WHILE` statement as an undefined keyword. The condition was tokenized as a keyword call, so `IF    ${answer} == 42` produced a "keyword definition not found" error on the condition itself. The condition is now lexed as an argument and parsed as a statement of its own.
+- Stop reporting a setup or teardown keyword given as a variable (e.g. `Suite Setup    ${SETUP}`) as an undefined keyword. Robot Framework explicitly allows the setup and teardown keyword to be a variable.
+- Honor the `Name` setting when the suite path points at a directory: the settings of a directory suite live in its `__init__.robot` initialization file.
+
 ## [1.2.10.3]
 ### Fixed
 - Show a "Multiple definitions found" chooser when a keyword call (`Run Keyword And Return Status`), an import name (`Library SomeName`), or a variable reference (`${SOME_VAR}`) resolves to more than one definition across attached SDKs, venvs, or imported resources. `RobotKeywordReference`, `RobotArgumentReference`, and `RobotVariableReference` are now poly-variant (`PsiPolyVariantReferenceBase`) and a new `RobotGotoDeclarationHandler` extension bridges them into IntelliJ 2024.2+'s modern Ctrl+Click pipeline so the chooser actually appears.

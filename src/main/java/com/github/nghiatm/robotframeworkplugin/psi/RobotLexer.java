@@ -25,8 +25,16 @@ public class RobotLexer extends LexerBase {
     protected static final int SYNTAX = 10;
     protected static final int GHERKIN = 11;
     protected static final int TEMPLATE_SYNTAX = 12;
+    /**
+     * Right after a condition-taking reserved word ({@code IF}, {@code ELSE IF} or
+     * {@code WHILE}). The condition that follows is free-form text rather than a
+     * keyword call, so it must not be tokenized as a keyword.
+     */
+    protected static final int CONDITION = 13;
+    /** Inside the condition of {@code IF} / {@code ELSE IF} / {@code WHILE}. */
+    protected static final int CONDITION_CONTENT = 14;
     // we might run into max int issues at some point
-    private static final int RATE = 13; // this should always be the last state + 1
+    private static final int RATE = 15; // this should always be the last state + 1
     private final RobotKeywordProvider keywordProvider;
     private CharSequence buffer = Strings.EMPTY_CHAR_SEQUENCE ;
     private int startOffset;
@@ -132,6 +140,23 @@ public class RobotLexer extends LexerBase {
                     return;
                 }
                 // else do nothing; keep newline on this level
+            } else if (CONDITION == state) {
+                // The condition ends with the line, unless it is continued with
+                // an ellipsis, in which case it continues on the next line.
+                if (!isEllipsis(this.position)) {
+                    this.level.pop();
+                    advance();
+                    return;
+                }
+                // else do nothing; keep newline on this level
+            } else if (CONDITION_CONTENT == state) {
+                // The condition cell ends with the line. Both the condition state
+                // and the content state have to be left, otherwise the following
+                // line would still be treated as a part of the condition.
+                this.level.pop();
+                this.level.pop();
+                advance();
+                return;
             } else if (KEYWORD_DEFINITION == state && !isSpecial(this.position + 1)) {
                 this.level.pop();
                 advance();
@@ -233,6 +258,12 @@ public class RobotLexer extends LexerBase {
                     this.currentToken = RobotTokenTypes.WHITESPACE;
                 } else if (lookAheadForLoop()) {
                     this.currentToken = RobotTokenTypes.RESERVED_WORD;
+                    if (isConditionTaking(getCurrentSequence())) {
+                        // What follows IF / ELSE IF / WHILE is a condition, i.e.
+                        // free-form text. It must not be tokenized as a keyword
+                        // call, otherwise the IDE reports it as an undefined keyword.
+                        this.level.push(CONDITION);
+                    }
                 } else if (isVariable(this.position)) {
                     goToVariableEnd();
                     if (isTestTemplate){
@@ -360,6 +391,40 @@ public class RobotLexer extends LexerBase {
                     goToNextNewLineOrSuperSpace();
                     this.level.push(KEYWORD);
                     this.currentToken = RobotTokenTypes.KEYWORD;
+                }
+            } else if (CONDITION == state) {
+                // Right after IF / ELSE IF / WHILE. The next cell is the condition.
+                if (isSuperSpace(this.position)) {
+                    // The separator between the marker and the condition.
+                    skipWhitespace();
+                    this.currentToken = RobotTokenTypes.WHITESPACE;
+                } else if (isVariable(this.position)) {
+                    goToVariableEnd();
+                    this.currentToken = RobotTokenTypes.VARIABLE;
+                    this.level.push(CONDITION_CONTENT);
+                } else {
+                    goToNextNewLineOrSuperSpaceOrVariable();
+                    this.currentToken = RobotTokenTypes.ARGUMENT;
+                    this.level.push(CONDITION_CONTENT);
+                }
+            } else if (CONDITION_CONTENT == state) {
+                // Inside the condition cell. The condition is free-form text, so it
+                // is emitted as an argument (or a variable) rather than a keyword.
+                // Otherwise the IDE would try to resolve it as a keyword call and
+                // report it as an undefined keyword.
+                if (isSuperSpace(this.position)) {
+                    // The condition cell ends here; what follows belongs to the
+                    // statement (for inline IF) or to the next line.
+                    this.level.pop();
+                    this.level.pop();
+                    skipWhitespace();
+                    this.currentToken = RobotTokenTypes.WHITESPACE;
+                } else if (isVariable(this.position)) {
+                    goToVariableEnd();
+                    this.currentToken = RobotTokenTypes.VARIABLE;
+                } else {
+                    goToNextNewLineOrSuperSpaceOrVariable();
+                    this.currentToken = RobotTokenTypes.ARGUMENT;
                 }
             } else if (GHERKIN == state) {
                 this.level.pop();
@@ -642,6 +707,17 @@ public class RobotLexer extends LexerBase {
                     + "IN ENUMERATE\\b|IN ZIP\\b|WHILE\\b|TRY\\b|EXCEPT\\b|FINALLY\\b|GROUP\\b|"
                     + "BREAK\\b|CONTINUE\\b|RETURN\\b|VAR\\b"
     );
+
+    /**
+     * Reserved words that are followed by a condition instead of a keyword call.
+     *
+     * @param word the reserved word as written in the file.
+     * @return true when the word takes a condition.
+     */
+    private static boolean isConditionTaking(@NotNull String word) {
+        String normalized = word.trim().toUpperCase(java.util.Locale.ROOT);
+        return "IF".equals(normalized) || "ELSE IF".equals(normalized) || "WHILE".equals(normalized);
+    }
     private boolean lookAheadForLoop() {
         int p = this.position;
         goToNextNewLineOrSuperSpace();

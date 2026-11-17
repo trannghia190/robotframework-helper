@@ -68,6 +68,8 @@
                              implementationClass="com.github.nghiatm.robotframeworkplugin.ide.RobotFoldingBuilder"/>
         <lang.parserDefinition language="Robot"
                                implementationClass="com.github.nghiatm.robotframeworkplugin.psi.RobotParserDefinition"/>
+        <lang.documentationProvider language="Robot"
+                                     implementationClass="com.github.nghiatm.robotframeworkplugin.ide.documentation.RobotDocumentationProvider"/>
         <lang.psiStructureViewFactory language="Robot"
                                       implementationClass="com.github.nghiatm.robotframeworkplugin.ide.structure.RobotStructureViewFactory"/>
         <lang.namesValidator language="Robot" implementationClass="com.github.nghiatm.robotframeworkplugin.ide.RobotNameValidator"/>

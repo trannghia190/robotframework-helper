@@ -3,7 +3,9 @@ package com.github.nghiatm.robotframeworkplugin.ide.action;
 import com.github.nghiatm.robotframeworkplugin.ide.execution.RobotConfigurationType;
 import com.github.nghiatm.robotframeworkplugin.ide.execution.RobotRunConfiguration;
 import com.github.nghiatm.robotframeworkplugin.psi.RobotFeatureFileType;
+import com.github.nghiatm.robotframeworkplugin.psi.element.Argument;
 import com.github.nghiatm.robotframeworkplugin.psi.element.KeywordDefinitionImpl;
+import com.github.nghiatm.robotframeworkplugin.psi.element.Setting;
 import com.intellij.execution.ExecutionException;
 import com.intellij.execution.Executor;
 import com.intellij.execution.ExecutorRegistry;
@@ -88,7 +90,7 @@ public class RunTestCaseAction extends AnAction {
             PsiElement parentElement = element.getParent();
 
             if(parentElement!=null){
-                 if (parentElement.getText().trim().toLowerCase().startsWith("[tags]") ){
+                 if (isTagElement(element)) {
                      //show when click to tag
                     enableAndShowAction(e, element.getText(), "Run with tag '", displayName);
                     return;
@@ -124,6 +126,40 @@ public class RunTestCaseAction extends AnAction {
         e.getPresentation().setIcon(AllIcons.Actions.Execute);
     }
 
+    /**
+     * Determines whether the given element is a tag that can be run on its own.
+     * <p>
+     * Tags appear either in the {@code [Tags]} bracket setting of a test case or in
+     * the suite-level tag settings of the {@code *** Settings ***} section
+     * ({@code Test Tags}, {@code Task Tags} and {@code Keyword Tags}).
+     *
+     * @param element the element the user clicked on.
+     * @return true when the element denotes a tag.
+     */
+    protected static boolean isTagElement(@NotNull PsiElement element) {
+        PsiElement parent = element.getParent();
+        if (parent == null) {
+            return false;
+        }
+        if (parent.getText().trim().toLowerCase().startsWith("[tags]")) {
+            return true;
+        }
+        // A suite-level tag setting is a Setting whose type is tag-valued; the tag
+        // itself is one of its value cells.
+        if (parent instanceof Setting) {
+            Setting setting = (Setting) parent;
+            if (!setting.getType().isTagValued()) {
+                return false;
+            }
+            for (Argument argument : setting.getValue()) {
+                if (argument == element) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     @Override
     public void actionPerformed(@NotNull AnActionEvent e) {
         Project project = e.getProject();
@@ -133,8 +169,7 @@ public class RunTestCaseAction extends AnAction {
         PsiElement psiElement = getTargetElement(e);
         if (editor != null && psiElement != null) {
             String suitePath = psiElement.getContainingFile().getVirtualFile().getPath();
-            PsiElement parentElement = psiElement.getParent();
-            if (parentElement != null && parentElement.getText().trim().toLowerCase().startsWith("[tags]")) {
+            if (isTagElement(psiElement)) {
                 // Run by tag inclusion
                 String tagName = psiElement.getText();
                 RobotRunConfiguration runConfig = getOrCreateConfig(project, "Tag: " + tagName);

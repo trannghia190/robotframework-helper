@@ -1,7 +1,5 @@
 package com.github.nghiatm.robotframeworkplugin.ide.execution;
 
-import com.github.nghiatm.robotframeworkplugin.ide.execution.RobotConfigurationType;
-import com.github.nghiatm.robotframeworkplugin.ide.execution.RobotRunConfiguration;
 import com.github.nghiatm.robotframeworkplugin.ide.config.RobotOptionsProvider;
 import com.github.nghiatm.robotframeworkplugin.psi.RobotFeatureFileType;
 import com.github.nghiatm.robotframeworkplugin.psi.element.DefinedKeyword;
@@ -11,9 +9,12 @@ import com.intellij.execution.Location;
 import com.intellij.execution.actions.ConfigurationContext;
 import com.intellij.execution.actions.LazyRunConfigurationProducer;
 import com.intellij.execution.configurations.ConfigurationFactory;
+import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Ref;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiElement;
+import com.intellij.psi.PsiFile;
+import com.intellij.psi.PsiManager;
 import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.NotNull;
 
@@ -41,6 +42,7 @@ public class RobotRunConfigurationProducerV2 extends LazyRunConfigurationProduce
             runConfig.setName(getRunDisplayName(context));
             runConfig.suitePath = file.getPath();
             runConfig.testName = getTestCaseName(context);
+            runConfig.suiteName = getDeclaredSuiteName(context.getProject(), file);
             runConfig.includedTestItems = new ArrayList<>();
             return true;
         }
@@ -103,6 +105,21 @@ public class RobotRunConfigurationProducerV2 extends LazyRunConfigurationProduce
                 .replace("/", ".");
         suitePathName = suitePathName.substring(0, suitePathName.lastIndexOf('.'));
         return projectName + "." + suitePathName;
+    }
+
+    /**
+     * The custom suite name declared by the {@code Name} setting of the suite, if any.
+     *
+     * @param project the project the suite belongs to.
+     * @param file the file the suite is created from.
+     * @return the declared suite name, or an empty string when the suite does not
+     *         declare one.
+     */
+    @NotNull
+    private static String getDeclaredSuiteName(@NotNull Project project, @NotNull VirtualFile file) {
+        PsiFile psiFile = PsiManager.getInstance(project).findFile(file);
+        String suiteName = RobotUtil.getSuiteName(psiFile);
+        return suiteName == null ? "" : suiteName;
     }
 
     @Override

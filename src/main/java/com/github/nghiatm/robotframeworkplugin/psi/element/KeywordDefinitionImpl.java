@@ -13,11 +13,12 @@ import com.intellij.util.IncorrectOperationException;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import javax.swing.Icon;
+import javax.swing.*;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -302,5 +303,106 @@ public class KeywordDefinitionImpl extends RobotPsiElementBase implements Keywor
         KeywordDefinitionImpl newElement = new ExtRobotPsiUtils(this).createKeywordDefinitionImpl(name);
         this.getNode().replaceChild(this.getNode().getFirstChildNode(), newElement.getNode().getFirstChildNode());
         return this;
+    }
+
+    @Nullable
+    @Override
+    public String getDocumentation() {
+        BracketSetting setting = findBracketSetting(BracketSetting::isDocumentation);
+        if (setting == null) {
+            return null;
+        }
+        List<String> values = setting.getValues();
+        if (values.isEmpty()) {
+            return null;
+        }
+        // A documentation may be split over several rows; they belong together.
+        return String.join("\n", values);
+    }
+
+    @NotNull
+    @Override
+    public List<String> getArgumentsTexts() {
+        BracketSetting setting = findBracketSetting(BracketSetting::isArguments);
+        return setting == null ? new ArrayList<>() : setting.getValues();
+    }
+
+    @NotNull
+    @Override
+    public List<String> getTags() {
+        BracketSetting setting = findBracketSetting(BracketSetting::isTags);
+        return setting == null ? new ArrayList<>() : setting.getValues();
+    }
+
+    @Nullable
+    @Override
+    public String getTimeout() {
+        return getSingleValue(BracketSetting::isTimeout);
+    }
+
+    @Nullable
+    @Override
+    public String getReturnValue() {
+        return getSingleValue(BracketSetting::isReturn);
+    }
+
+    @Nullable
+    @Override
+    public String getSetup() {
+        return getFollowingKeyword(BracketSetting::isSetup);
+    }
+
+    @Nullable
+    @Override
+    public String getTeardown() {
+        return getFollowingKeyword(BracketSetting::isTeardown);
+    }
+
+    @Nullable
+    private String getSingleValue(@NotNull Predicate<BracketSetting> predicate) {
+        BracketSetting setting = findBracketSetting(predicate);
+        if (setting == null) {
+            return null;
+        }
+        List<String> values = setting.getValues();
+        return values.isEmpty() ? null : String.join(" ", values);
+    }
+
+    /**
+     * The keyword invoked by a bracket setting such as {@code [Setup]} or
+     * {@code [Teardown]}. Unlike most bracket settings, these do not carry the
+     * keyword as a value cell: the keyword follows the setting as a separate
+     * statement, so it has to be looked up as the next sibling.
+     *
+     * @param predicate identifies the setting to look for.
+     * @return the invoked keyword, or {@code null} when the keyword does not invoke one.
+     */
+    @Nullable
+    private String getFollowingKeyword(@NotNull Predicate<BracketSetting> predicate) {
+        BracketSetting setting = findBracketSetting(predicate);
+        if (setting == null) {
+            return null;
+        }
+        PsiElement sibling = setting.getNextSibling();
+        while (sibling instanceof com.intellij.psi.PsiWhiteSpace) {
+            sibling = sibling.getNextSibling();
+        }
+        if (sibling instanceof KeywordStatement) {
+            KeywordInvokable invokable = ((KeywordStatement) sibling).getInvokable();
+            if (invokable != null) {
+                return invokable.getPresentableText();
+            }
+        }
+        return null;
+    }
+
+    @Nullable
+    private BracketSetting findBracketSetting(@NotNull Predicate<BracketSetting> predicate) {
+        for (BracketSetting setting : PsiTreeUtil.getChildrenOfTypeAsList(this, BracketSetting.class)) {
+            if (predicate.test(setting)) {
+                return setting;
+            }
+        }
+        return null;
     }
 }
