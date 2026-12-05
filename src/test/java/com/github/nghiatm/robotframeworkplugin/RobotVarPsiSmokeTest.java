@@ -1,0 +1,106 @@
+package com.github.nghiatm.robotframeworkplugin;
+
+import com.github.nghiatm.robotframeworkplugin.psi.element.RobotFile;
+import com.github.nghiatm.robotframeworkplugin.psi.element.Variable;
+import com.github.nghiatm.robotframeworkplugin.psi.element.VariableDefinition;
+import com.github.nghiatm.robotframeworkplugin.psi.element.VariableDefinitionId;
+import com.github.nghiatm.robotframeworkplugin.psi.util.VariableStatementUtil;
+import com.intellij.psi.PsiPolyVariantReference;
+import com.intellij.psi.PsiReference;
+import com.intellij.psi.util.PsiTreeUtil;
+import com.intellij.testFramework.fixtures.BasePlatformTestCase;
+
+import java.util.Collection;
+import java.util.List;
+
+/**
+ * PSI-level smoke tests for {@code VAR ... scope=...} parsing and recognition.
+ */
+public class RobotVarPsiSmokeTest extends BasePlatformTestCase {
+
+    private VariableDefinition parseSingleVar(String line) {
+        myFixture.configureByText("a.robot", "*** Keywords ***\nK\n    " + line + "\n");
+        RobotFile file = (RobotFile) myFixture.getFile();
+        Collection<VariableDefinition> definitions = PsiTreeUtil.findChildrenOfType(file, VariableDefinition.class);
+        assertEquals(1, definitions.size());
+        return definitions.iterator().next();
+    }
+
+    public void testVarScopeParsed() {
+        VariableDefinition definition = parseSingleVar("VAR    ${TEST}    v    scope=SUITE");
+        assertTrue(VariableStatementUtil.isVarStatement(definition));
+        assertEquals("SUITE", VariableStatementUtil.getNonLocalScope(definition));
+        VariableDefinitionId id = VariableStatementUtil.getIdentifier(definition);
+        assertNotNull(id);
+        assertEquals("${TEST}", id.getText());
+    }
+
+    public void testVarLocalScopeIsNull() {
+        VariableDefinition definition = parseSingleVar("VAR    ${LOCAL}    v");
+        assertTrue(VariableStatementUtil.isVarStatement(definition));
+        assertNull(VariableStatementUtil.getNonLocalScope(definition));
+    }
+
+    public void testPlainAssignmentIsNotVarStatement() {
+        myFixture.configureByText("a.robot", "*** Keywords ***\nK\n    ${x} =    Set Variable    1\n");
+        RobotFile file = (RobotFile) myFixture.getFile();
+        Collection<VariableDefinition> definitions = PsiTreeUtil.findChildrenOfType(file, VariableDefinition.class);
+        assertFalse(definitions.isEmpty());
+        assertFalse(VariableStatementUtil.isVarStatement(definitions.iterator().next()));
+    }
+
+    public void testSuiteScopeVarResolvesFromAnotherKeyword() {
+        myFixture.configureByText("a.robot",
+                "*** Keywords ***\n"
+                        + "K1\n    VAR    ${X}    v    scope=SUITE\n"
+                        + "K2\n    Log    ${X}\n");
+        Variable reference = findVariableReference("${X}");
+        assertNotNull("reference should exist", reference);
+        assertTrue("SUITE scoped VAR must resolve from another keyword", resolvesToAnything(reference));
+    }
+
+    public void testTestScopeVarDoesNotResolveFromAnotherTestCase() {
+        myFixture.configureByText("a.robot",
+                "*** Test Cases ***\n"
+                        + "A\n    VAR    ${X}    v    scope=TEST\n"
+                        + "B\n    Log    ${X}\n");
+        Variable reference = findVariableReference("${X}");
+        assertNotNull("reference should exist", reference);
+        assertFalse("TEST scoped VAR must not leak into another test case", resolvesToAnything(reference));
+    }
+
+    public void testGlobalVarFromAnotherFileAppearsInCompletion() {
+        myFixture.addFileToProject("globals.robot",
+                "*** Keywords ***\n"
+                        + "G\n    VAR    ${GLOBAL_X}    v    scope=GLOBAL\n");
+        myFixture.configureByText("a.robot",
+                "*** Keywords ***\n"
+                        + "K\n    Log    ${<caret>}\n");
+        myFixture.completeBasic();
+        List<String> lookup = myFixture.getLookupElementStrings();
+        assertNotNull("completion should produce variants", lookup);
+        assertTrue("GLOBAL var from another file should be offered: " + lookup,
+                lookup.contains("${GLOBAL_X}"));
+    }
+
+    private Variable findVariableReference(String text) {
+        RobotFile file = (RobotFile) myFixture.getFile();
+        for (Variable variable : PsiTreeUtil.findChildrenOfType(file, Variable.class)) {
+            if (text.equals(variable.getPresentableText())) {
+                return variable;
+            }
+        }
+        return null;
+    }
+
+    private static boolean resolvesToAnything(Variable variable) {
+        PsiReference reference = variable.getReference();
+        if (reference == null) {
+            return false;
+        }
+        if (reference instanceof PsiPolyVariantReference) {
+            return ((PsiPolyVariantReference) reference).multiResolve(false).length > 0;
+        }
+        return reference.resolve() != null;
+    }
+}

@@ -10,8 +10,8 @@ import com.intellij.psi.ResolveResult;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 /**
  * @author Scott Albertine
@@ -38,10 +38,12 @@ public class RobotVariableReference extends PsiPolyVariantReferenceBase<Variable
         PsiElement parent = variable.getParent();
         boolean allowGlobalVariables = RobotOptionsProvider.getInstance().allowGlobalVariables();
 
-        List<PsiElement> results = new ArrayList<>();
+        Set<PsiElement> results = new LinkedHashSet<>();
         results.addAll(ResolverUtils.resolveAllVariablesFromStatement(text, parent, allowGlobalVariables));
         PsiFile file = variable.getContainingFile();
-        results.addAll(ResolverUtils.resolveAllVariablesFromFile(text, file));
+        results.addAll(ResolverUtils.resolveAllVariablesFromFile(text, file, variable));
+        // GLOBAL scoped VAR statements are visible from any file in the project
+        results.addAll(ResolverUtils.resolveAllGlobalVariablesFromProject(text, file.getProject()));
 
         if (results.isEmpty()) {
             return ResolveResult.EMPTY_ARRAY;

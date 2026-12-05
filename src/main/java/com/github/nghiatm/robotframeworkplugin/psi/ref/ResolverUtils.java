@@ -3,7 +3,9 @@ package com.github.nghiatm.robotframeworkplugin.psi.ref;
 import com.github.nghiatm.robotframeworkplugin.ide.config.RobotOptionsProvider;
 import com.github.nghiatm.robotframeworkplugin.psi.RobotFeatureFileType;
 import com.github.nghiatm.robotframeworkplugin.psi.RobotProjectData;
+import com.github.nghiatm.robotframeworkplugin.psi.RobotResourceFileType;
 import com.github.nghiatm.robotframeworkplugin.psi.dto.ImportType;
+import com.github.nghiatm.robotframeworkplugin.psi.dto.VariableStatementDto;
 import com.github.nghiatm.robotframeworkplugin.psi.element.Argument;
 import com.github.nghiatm.robotframeworkplugin.psi.element.DefinedKeyword;
 import com.github.nghiatm.robotframeworkplugin.psi.element.DefinedVariable;
@@ -13,9 +15,14 @@ import com.github.nghiatm.robotframeworkplugin.psi.element.KeywordInvokable;
 import com.github.nghiatm.robotframeworkplugin.psi.element.KeywordStatement;
 import com.github.nghiatm.robotframeworkplugin.psi.element.RobotFile;
 import com.github.nghiatm.robotframeworkplugin.psi.element.VariableDefinition;
+import com.github.nghiatm.robotframeworkplugin.psi.element.VariableDefinitionId;
 import com.github.nghiatm.robotframeworkplugin.psi.util.PatternUtil;
+import com.github.nghiatm.robotframeworkplugin.psi.util.VariableStatementUtil;
+import com.intellij.openapi.fileTypes.FileType;
 import com.intellij.openapi.progress.ProgressManager;
+import com.intellij.openapi.project.DumbService;
 import com.intellij.openapi.project.Project;
+import com.intellij.openapi.util.Key;
 import com.intellij.openapi.vfs.LocalFileSystem;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiElement;
@@ -24,6 +31,13 @@ import com.intellij.psi.PsiManager;
 import com.intellij.psi.PsiPolyVariantReference;
 import com.intellij.psi.PsiReference;
 import com.intellij.psi.ResolveResult;
+import com.intellij.psi.search.FileTypeIndex;
+import com.intellij.psi.search.GlobalSearchScope;
+import com.intellij.psi.util.CachedValue;
+import com.intellij.psi.util.CachedValueProvider;
+import com.intellij.psi.util.CachedValuesManager;
+import com.intellij.psi.util.PsiModificationTracker;
+import com.intellij.psi.util.PsiTreeUtil;
 import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -31,6 +45,7 @@ import org.jetbrains.annotations.Nullable;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
@@ -57,6 +72,8 @@ public class ResolverUtils {
     private static final Pattern TRY_EXCEPT_PATTERN = Pattern.compile("TRY|EXCEPT|FINALLY");
     private static final String EXTERNAL_KEYWORD_CACHE_PREFIX = "external-keyword:";
     private static final String EXTERNAL_FOLDER_PREFIX = "external-folder:";
+    private static final Key<CachedValue<List<DefinedVariable>>> PROJECT_GLOBAL_VARIABLES =
+            Key.create("robot.project.global.variables");
 
     private ResolverUtils() {
     }
@@ -348,6 +365,17 @@ public class ResolverUtils {
      */
     @NotNull
     public static List<PsiElement> resolveAllVariablesFromFile(@Nullable String variableText, @Nullable PsiFile file) {
+        return resolveAllVariablesFromFile(variableText, file, null);
+    }
+
+    /**
+     * Multi-result variant that additionally honors the scope of {@code VAR} statements: a
+     * {@code TEST} scoped variable only matches when {@code position} is inside the defining test
+     * case (or a user keyword, which may be invoked from it).
+     */
+    @NotNull
+    public static List<PsiElement> resolveAllVariablesFromFile(@Nullable String variableText, @Nullable PsiFile file,
+                                                               @Nullable PsiElement position) {
         if (variableText == null || file == null || !(file instanceof RobotFile)) {
             return Collections.emptyList();
         }
@@ -355,21 +383,99 @@ public class ResolverUtils {
         Collection<DefinedVariable> definedVariables = robotFile.getDefinedVariables();
         List<PsiElement> results = new ArrayList<>();
         for (DefinedVariable variable : definedVariables) {
-            if (variable.matches(variableText)) {
-                PsiElement ref = variable.reference();
-                if (ref != null) {
-                    results.add(ref);
-                }
+            if (matchesVariable(variable, variableText, position)) {
+                addReference(results, variable);
             }
         }
         Matcher m = VARIABLE_BASENAME.matcher(variableText);
         if (m.matches()) {
             String baseName = m.group(1) + "}";
             for (DefinedVariable variable : definedVariables) {
-                if (variable.matches(baseName)) {
-                    PsiElement ref = variable.reference();
-                    if (ref != null) {
-                        results.add(ref);
+                if (matchesVariable(variable, baseName, position)) {
+                    addReference(results, variable);
+                }
+            }
+        }
+        return results;
+    }
+
+    /**
+     * Resolves {@code ${VAR}} references to {@code VAR ... scope=GLOBAL} statements declared in any
+     * file of the project (GLOBAL scope is project wide).
+     */
+    @NotNull
+    public static List<PsiElement> resolveAllGlobalVariablesFromProject(@Nullable String variableText,
+                                                                        @Nullable Project project) {
+        if (variableText == null || project == null) {
+            return Collections.emptyList();
+        }
+        List<PsiElement> results = new ArrayList<>();
+        for (DefinedVariable variable : getProjectGlobalVariables(project)) {
+            if (variable.matches(variableText)) {
+                addReference(results, variable);
+            }
+        }
+        return results;
+    }
+
+    private static void addReference(@NotNull List<PsiElement> results, @NotNull DefinedVariable variable) {
+        PsiElement ref = variable.reference();
+        if (ref != null && !results.contains(ref)) {
+            results.add(ref);
+        }
+    }
+
+    private static boolean matchesVariable(@NotNull DefinedVariable variable, @NotNull String text,
+                                           @Nullable PsiElement position) {
+        if (!variable.matches(text)) {
+            return false;
+        }
+        // built-in / imported variables keep the legacy behaviour; only VAR statements are scope-aware
+        return !(variable instanceof VariableStatementDto) || variable.isInScope(position);
+    }
+
+    /**
+     * Every {@code VAR ... scope=GLOBAL} statement in the project. Cached per project and computed
+     * lazily; skipped in dumb mode because it walks the PSI of every robot file.
+     */
+    @NotNull
+    public static List<DefinedVariable> getProjectGlobalVariables(@NotNull Project project) {
+        if (DumbService.isDumb(project)) {
+            return Collections.emptyList();
+        }
+        CachedValue<List<DefinedVariable>> cached = project.getUserData(PROJECT_GLOBAL_VARIABLES);
+        if (cached == null) {
+            cached = CachedValuesManager.getManager(project).createCachedValue(
+                    new CachedValueProvider<List<DefinedVariable>>() {
+                        @Override
+                        public CachedValueProvider.Result<List<DefinedVariable>> compute() {
+                            return CachedValueProvider.Result.create(collectProjectGlobalVariables(project),
+                                    PsiModificationTracker.MODIFICATION_COUNT);
+                        }
+                    }, false);
+            project.putUserData(PROJECT_GLOBAL_VARIABLES, cached);
+        }
+        return cached.getValue();
+    }
+
+    @NotNull
+    private static List<DefinedVariable> collectProjectGlobalVariables(@NotNull Project project) {
+        List<DefinedVariable> results = new ArrayList<>();
+        PsiManager manager = PsiManager.getInstance(project);
+        GlobalSearchScope scope = GlobalSearchScope.projectScope(project);
+        for (FileType type : Arrays.<FileType>asList(RobotFeatureFileType.getInstance(), RobotResourceFileType.getInstance())) {
+            for (VirtualFile virtualFile : FileTypeIndex.getFiles(type, scope)) {
+                PsiFile psiFile = manager.findFile(virtualFile);
+                if (psiFile instanceof RobotFile) {
+                    for (VariableDefinition definition : PsiTreeUtil.findChildrenOfType(psiFile, VariableDefinition.class)) {
+                        if (!VariableStatementUtil.GLOBAL.equals(VariableStatementUtil.getNonLocalScope(definition))) {
+                            continue;
+                        }
+                        VariableDefinitionId identifier = VariableStatementUtil.getIdentifier(definition);
+                        if (identifier != null) {
+                            results.add(new VariableStatementDto(identifier, identifier.getText(),
+                                    VariableStatementUtil.GLOBAL, null));
+                        }
                     }
                 }
             }

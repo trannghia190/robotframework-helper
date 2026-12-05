@@ -1,5 +1,6 @@
 import io.gitlab.arturbosch.detekt.Detekt
 import org.jetbrains.changelog.markdownToHTML
+import org.jetbrains.intellij.platform.gradle.TestFrameworkType
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
 fun properties(key: String) = project.findProperty(key).toString()
@@ -9,13 +10,14 @@ plugins {
     id("java")
     // Kotlin support
     id("org.jetbrains.kotlin.jvm") version "1.8.0"
-    // gradle-intellij-plugin - read more: https://github.com/JetBrains/gradle-intellij-plugin
-    id("org.jetbrains.intellij") version "1.17.2"
-    // gradle-changelog-plugin - read more: https://github.com/JetBrains/gradle-changelog-plugin
+    // IntelliJ Platform Gradle Plugin 2.x
+    // see https://plugins.jetbrains.com/docs/intellij/tools-intellij-platform-gradle-plugin.html
+    id("org.jetbrains.intellij.platform") version "2.2.1"
+    // gradle-changelog-plugin
     id("org.jetbrains.changelog") version "1.3.1"
-    // detekt linter - read more: https://detekt.github.io/detekt/gradle.html
+    // detekt linter
     id("io.gitlab.arturbosch.detekt") version "1.15.0"
-    // ktlint linter - read more: https://github.com/JLLeitschuh/ktlint-gradle
+    // ktlint linter
     id("org.jlleitschuh.gradle.ktlint") version "12.1.0"
 }
 
@@ -25,27 +27,54 @@ version = properties("pluginVersion")
 // Configure project's dependencies
 repositories {
     mavenCentral()
+    intellijPlatform {
+        defaultRepositories()
+    }
 }
+
 dependencies {
     detektPlugins("io.gitlab.arturbosch.detekt:detekt-formatting:1.15.0")
     implementation("org.apache.commons:commons-lang3:3.14.0")
     implementation("it.unimi.dsi:fastutil:8.5.13")
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.opentest4j:opentest4j:1.3.0")
+
+    intellijPlatform {
+        // PyCharm Community 2024.2 (Python plugin is bundled)
+        pycharmCommunity("2024.2")
+        bundledPlugin("PythonCore")
+        // IntelliJ Platform test framework (BasePlatformTestCase, PsiFileFactory, fixtures, ...)
+        testFramework(TestFrameworkType.Platform)
+    }
 }
 
-// Configure gradle-intellij-plugin plugin.
-// Read more: https://github.com/JetBrains/gradle-intellij-plugin
-intellij {
-    pluginName.set(properties("pluginName"))
-    version.set(properties("platformVersion"))
-    type.set(properties("platformType"))
-    downloadSources.set(properties("platformDownloadSources").toBoolean())
-    updateSinceUntilBuild.set(true)
-    // Plugin Dependencies. Uses `platformPlugins` property from the gradle.properties file.
-    plugins.set(properties("platformPlugins").split(',').map(String::trim).filter(String::isNotEmpty))
+// Configure IntelliJ Platform Gradle Plugin 2.x
+intellijPlatform {
+    pluginConfiguration {
+        name.set(properties("pluginName"))
+        version.set(provider { properties("pluginVersion") })
+        ideaVersion {
+            sinceBuild.set(properties("pluginSinceBuild"))
+            // untilBuild intentionally left unset -> no upper bound
+        }
+
+        // Extract the <!-- Plugin description --> section from README.md
+        description.set(provider {
+            val lines = file("README.md").readText().lines()
+            val start = "<!-- Plugin description -->"
+            val end = "<!-- Plugin description end -->"
+            if (!lines.containsAll(listOf(start, end))) {
+                throw GradleException("Plugin description section not found in README.md:\n$start ... $end")
+            }
+            markdownToHTML(lines.subList(lines.indexOf(start) + 1, lines.indexOf(end)).joinToString("\n"))
+        })
+
+        // Get the latest change notes from the changelog file
+        changeNotes.set(provider { changelog.getLatest().toHTML() })
+    }
 }
 
 // Configure gradle-changelog-plugin plugin.
-// Read more: https://github.com/JetBrains/gradle-changelog-plugin
 changelog {
     version.set(properties("pluginVersion"))
     path.set("./CHANGELOG.md")
@@ -57,7 +86,6 @@ changelog {
 }
 
 // Configure detekt plugin.
-// Read more: https://detekt.github.io/detekt/kotlindsl.html
 detekt {
     config = files("./detekt-config.yml")
     buildUponDefaultConfig = true
@@ -70,56 +98,15 @@ detekt {
 }
 
 tasks {
-    // Set the compatibility versions to 1.8
+    // IntelliJ Platform 2024.2 requires Java 17
     withType<JavaCompile> {
-        sourceCompatibility = "1.8"
-        targetCompatibility = "1.8"
+        sourceCompatibility = "17"
+        targetCompatibility = "17"
     }
     withType<KotlinCompile> {
-        kotlinOptions.jvmTarget = "1.8"
+        kotlinOptions.jvmTarget = "17"
     }
-
     withType<Detekt> {
-        jvmTarget = "1.8"
-    }
-
-    patchPluginXml {
-        version.set(properties("pluginVersion"))
-        sinceBuild.set(properties("pluginSinceBuild"))
-        untilBuild.set(properties("pluginUntilBuild"))
-
-        // Extract the <!-- Plugin description --> section from README.md and provide for the plugin's manifest
-        pluginDescription.set(
-            File("/Users/trannghia/robotframeworkplugin/README.md").readText().lines().run {
-                val start = "<!-- Plugin description -->"
-                val end = "<!-- Plugin description end -->"
-
-                if (!containsAll(listOf(start, end))) {
-                    throw GradleException("Plugin description section not found in README.md:\n$start ... $end")
-                }
-                subList(indexOf(start) + 1, indexOf(end))
-            }.joinToString("\n").run { markdownToHTML(this) },
-        )
-
-        // Get the latest available change notes from the changelog file
-
-        changeNotes.set(provider { changelog.getLatest().toHTML() })
-    }
-
-    runPluginVerifier {
-//        ideVersions.set(listOf(properties("pluginVerifierIdeVersions")))
-        // PCC-2024.1 covers PyCharm Community 2024.1 (the version this plugin is built
-        // against). PC-2026.2.3 covers the user-reported regression target. Older IDEs
-        // are dropped to keep the verifier cache footprint small.
-        ideVersions.set(listOf("PCC-2024.1", "PC-2026.2.3"))
-    }
-
-    publishPlugin {
-        dependsOn("patchChangelog")
-//        token(System.getenv("PUBLISH_TOKEN"))
-        // pluginVersion is based on the SemVer (https://semver.org) and supports pre-release labels, like 2.1.7-alpha.3
-        // Specify pre-release label to publish the plugin in a custom Release Channel automatically. Read more:
-        // https://plugins.jetbrains.com/docs/intellij/deployment.html#specifying-a-release-channel
-//        channels(properties("pluginVersion").split('-').getOrElse(1) { "default" }.split('.').first())
+        jvmTarget = "17"
     }
 }

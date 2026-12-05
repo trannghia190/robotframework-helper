@@ -11,6 +11,7 @@ import com.github.nghiatm.robotframeworkplugin.psi.element.DefinedVariable;
 import com.github.nghiatm.robotframeworkplugin.psi.element.Heading;
 import com.github.nghiatm.robotframeworkplugin.psi.element.KeywordFile;
 import com.github.nghiatm.robotframeworkplugin.psi.element.RobotFile;
+import com.github.nghiatm.robotframeworkplugin.psi.ref.ResolverUtils;
 import com.intellij.codeInsight.TailType;
 import com.intellij.codeInsight.completion.CompletionContributor;
 import com.intellij.codeInsight.completion.CompletionParameters;
@@ -34,6 +35,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.LinkedHashSet;
 
 import static com.intellij.patterns.PlatformPatterns.psiElement;
 
@@ -249,7 +251,9 @@ public class RobotCompletionContributor extends CompletionContributor {
             return;
         }
         RobotFile robotFile = (RobotFile) file;
-        addVariablesToResult(robotFile.getDefinedVariables(), result, position);
+        // LinkedHashSet deduplicates by variable name (see VariableDto.equals) and keeps insertion order
+        Collection<DefinedVariable> variables = new LinkedHashSet<>();
+        variables.addAll(robotFile.getDefinedVariables());
 
         // ROBOTFRAMEWORK only import variable from Variable and Resource
         // following code done in RobotFileImpl.getDefinedVariables()
@@ -257,8 +261,12 @@ public class RobotCompletionContributor extends CompletionContributor {
         boolean includeTransitive = RobotOptionsProvider.getInstance(file.getProject()).allowTransitiveImports();
         Collection<KeywordFile> importedFiles = robotFile.getImportedFiles(includeTransitive, true);
         for (KeywordFile f : importedFiles) {
-            addVariablesToResult(f.getDefinedVariables(), result, position);
+            variables.addAll(f.getDefinedVariables());
         }
+        // GLOBAL scoped VAR statements are visible from any file in the project
+        variables.addAll(ResolverUtils.getProjectGlobalVariables(file.getProject()));
+
+        addVariablesToResult(variables, result, position);
     }
 
 //LookupElementBuilder.create(String): with one parameter, it is the target text, and also the lookup text

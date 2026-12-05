@@ -1,3 +1,16 @@
+## [1.2.10.5]
+### Added
+- Resolve `VAR ... scope=TEST|SUITE|GLOBAL` variables across keywords and test cases. `GLOBAL` scoped `VAR` declarations from other files of the project are also offered in code completion.
+- Add headless unit tests for the lexer, parser (AST) and PSI (variable resolution and completion).
+
+### Fixed
+- Parse inline Python evaluation `${{ 1 + 2 }}` as a single variable. Previously the trailing `}` was split off into a separate argument.
+- Stop tokenizing the cells after control-flow reserved words as keyword calls. The arguments of `RETURN` and `EXCEPT`, the loop options of `WHILE` (`limit=`, `on_limit=`) and the value cells of `VAR` are now arguments. For example `limit=100` in `WHILE    True    limit=100` and `a` in `RETURN    a` used to be treated as undefined keyword calls.
+- Recognize multiline `VAR` definitions using `...` continuation together with the `separator=` option.
+
+### Changed
+- Build with the IntelliJ Platform Gradle Plugin 2.x (targets PyCharm 2024.2, compiled with Java 17).
+
 ## [1.2.10.4]
 ### Added
 - Show a documentation popup for user keywords defined in a `*** Keywords ***` section, in the same spirit as the Python plugin shows the signature and docstring of a Python function. Hovering a keyword now shows its name, its arguments (including default values), the `[Documentation]` text and the remaining bracket settings (`[Tags]`, `[Timeout]`, `[Setup]`, `[Teardown]`, `[Return]`). The new `RobotDocumentationProvider` is registered via the `lang.documentationProvider` extension point. Keywords imported from Python libraries are unaffected, since the Python plugin already documents them.

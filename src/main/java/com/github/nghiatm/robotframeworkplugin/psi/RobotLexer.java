@@ -33,8 +33,10 @@ public class RobotLexer extends LexerBase {
     protected static final int CONDITION = 13;
     /** Inside the condition of {@code IF} / {@code ELSE IF} / {@code WHILE}. */
     protected static final int CONDITION_CONTENT = 14;
+    /** Arguments following a reserved word (RETURN/EXCEPT arguments, WHILE options, VAR values). */
+    protected static final int RESERVED_WORD_CONTENT = 15;
     // we might run into max int issues at some point
-    private static final int RATE = 15; // this should always be the last state + 1
+    private static final int RATE = 16; // this should always be the last state + 1
     private final RobotKeywordProvider keywordProvider;
     private CharSequence buffer = Strings.EMPTY_CHAR_SEQUENCE ;
     private int startOffset;
@@ -133,7 +135,7 @@ public class RobotLexer extends LexerBase {
             return;
         } else if (isNewLine(this.position)) {
             if (KEYWORD == state || IMPORT == state || SYNTAX == state || TEMPLATE_SYNTAX == state ||
-                    VARIABLE_DEFINITION == state || SETTINGS == state) {
+                    VARIABLE_DEFINITION == state || SETTINGS == state || RESERVED_WORD_CONTENT == state) {
                 if (parentState != TEMPLATE_SYNTAX && !isEllipsis(this.position)) {
                     this.level.pop();
                     advance();
@@ -258,11 +260,22 @@ public class RobotLexer extends LexerBase {
                     this.currentToken = RobotTokenTypes.WHITESPACE;
                 } else if (lookAheadForLoop()) {
                     this.currentToken = RobotTokenTypes.RESERVED_WORD;
-                    if (isConditionTaking(getCurrentSequence())) {
+                    String reserved = getCurrentSequence().trim();
+                    if (isConditionTaking(reserved)) {
                         // What follows IF / ELSE IF / WHILE is a condition, i.e.
                         // free-form text. It must not be tokenized as a keyword
                         // call, otherwise the IDE reports it as an undefined keyword.
-                        this.level.push(CONDITION);
+                        if ("WHILE".equalsIgnoreCase(reserved)) {
+                            // WHILE is followed by a condition and then loop options
+                            // (limit=, on_limit=); all of them are part of the statement.
+                            this.level.push(RESERVED_WORD_CONTENT);
+                        } else {
+                            // IF / ELSE IF: condition, then an optional inline keyword body
+                            this.level.push(CONDITION);
+                        }
+                    } else if (takesArguments(reserved)) {
+                        // RETURN / EXCEPT take plain argument cells
+                        this.level.push(RESERVED_WORD_CONTENT);
                     }
                 } else if (isVariable(this.position)) {
                     goToVariableEnd();
@@ -272,7 +285,13 @@ public class RobotLexer extends LexerBase {
                     } else if (isVariableDefinition(this.position)) {
 //                        goToNextNewLineOrSuperSpace();
                         this.currentToken = RobotTokenTypes.VARIABLE_DEFINITION;
-                        this.level.push(VARIABLE_DEFINITION);
+                        if (isVariableDefineByKeyword()) {
+                            // "VAR  ${name}  value ...  scope=..." - the cells after the
+                            // target are the value / options, not a keyword call.
+                            this.level.push(RESERVED_WORD_CONTENT);
+                        } else {
+                            this.level.push(VARIABLE_DEFINITION);
+                        }
                     } else {
                         this.currentToken = RobotTokenTypes.VARIABLE;
                         this.level.push(KEYWORD);
@@ -426,6 +445,29 @@ public class RobotLexer extends LexerBase {
                     goToNextNewLineOrSuperSpaceOrVariable();
                     this.currentToken = RobotTokenTypes.ARGUMENT;
                 }
+            } else if (RESERVED_WORD_CONTENT == state) {
+                // Cells after a reserved word: RETURN / EXCEPT arguments, WHILE loop options
+                // (limit=, on_limit=) and VAR value cells. They are arguments of the statement,
+                // never a keyword call, otherwise they would be resolved as undefined keywords.
+                if (isSuperSpace(this.position)) {
+                    skipWhitespace();
+                    this.currentToken = RobotTokenTypes.WHITESPACE;
+                } else if (isEllipsis(this.position)) {
+                    if (isOnlyWhitespaceToPreviousLine(this.position - 1)) {
+                        // reserved "..." continuation marker
+                        goToNextNewLineOrSuperSpace();
+                        this.currentToken = RobotTokenTypes.WHITESPACE;
+                    } else {
+                        goToNextNewLineOrSuperSpace();
+                        this.currentToken = RobotTokenTypes.ARGUMENT;
+                    }
+                } else if (isVariable(this.position)) {
+                    goToVariableEnd();
+                    this.currentToken = RobotTokenTypes.VARIABLE;
+                } else {
+                    goToNextNewLineOrSuperSpaceOrVariable();
+                    this.currentToken = RobotTokenTypes.ARGUMENT;
+                }
             } else if (GHERKIN == state) {
                 this.level.pop();
                 this.currentToken = RobotTokenTypes.WHITESPACE;
@@ -441,6 +483,11 @@ public class RobotLexer extends LexerBase {
     }
 
     private boolean isVariable(int position) {
+        // inline Python evaluation: ${{ expression }}; the expression may contain its own
+        // braces (e.g. dict literals), so it must be matched by brace depth
+        if (isInlinePythonStart(position)) {
+            return findInlinePythonEnd(position) > 0;
+        }
         // potential start of variable
         if (isVariableStart(position)) {
             position += 2;
@@ -480,6 +527,36 @@ public class RobotLexer extends LexerBase {
         }
 
         return charAtEquals(position, '#');
+    }
+
+    private boolean isInlinePythonStart(int position) {
+        return charAtEquals(position, '$') &&
+                charAtEquals(position + 1, '{') &&
+                charAtEquals(position + 2, '{');
+    }
+
+    /**
+     * Finds the end of an inline Python evaluation starting at the given position (pointing at the
+     * opening '$'). Braces are counted so braces inside the expression (e.g. dictionary literals)
+     * are handled correctly.
+     *
+     * @return the offset immediately after the closing braces, or -1 when unbalanced.
+     */
+    private int findInlinePythonEnd(int position) {
+        int depth = 0;
+        int current = position + 1;
+        while (current < this.endOffset) {
+            if (charAtEquals(current, '{')) {
+                depth++;
+            } else if (charAtEquals(current, '}')) {
+                depth--;
+                if (depth == 0) {
+                    return current + 1;
+                }
+            }
+            current++;
+        }
+        return -1;
     }
 
     private boolean isVariableStart(int position) {
@@ -639,6 +716,13 @@ public class RobotLexer extends LexerBase {
     }
 
     private void goToVariableEnd() {
+        if (isInlinePythonStart(this.position)) {
+            int end = findInlinePythonEnd(this.position);
+            if (end > 0) {
+                this.position = end;
+                return;
+            }
+        }
         // TODO: make better for nested variables
         // this only works currently because it is always wrapped in an isVariable(position) call
         // so we can safely assume that we are at the beginning of a balanced set of { and }
@@ -717,6 +801,18 @@ public class RobotLexer extends LexerBase {
     private static boolean isConditionTaking(@NotNull String word) {
         String normalized = word.trim().toUpperCase(java.util.Locale.ROOT);
         return "IF".equals(normalized) || "ELSE IF".equals(normalized) || "WHILE".equals(normalized);
+    }
+
+    /**
+     * Reserved words that are followed by plain argument cells (not a keyword call and not an
+     * inline keyword body).
+     *
+     * @param word the reserved word as written in the file.
+     * @return true for RETURN / EXCEPT.
+     */
+    private static boolean takesArguments(@NotNull String word) {
+        String normalized = word.trim().toUpperCase(java.util.Locale.ROOT);
+        return "RETURN".equals(normalized) || "EXCEPT".equals(normalized);
     }
     private boolean lookAheadForLoop() {
         int p = this.position;

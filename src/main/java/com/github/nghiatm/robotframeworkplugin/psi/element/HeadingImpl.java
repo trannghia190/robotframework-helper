@@ -4,10 +4,12 @@ import com.github.nghiatm.robotframeworkplugin.ide.config.RobotOptionsProvider;
 import com.github.nghiatm.robotframeworkplugin.ide.icons.RobotIcons;
 import com.github.nghiatm.robotframeworkplugin.psi.RobotProjectData;
 import com.github.nghiatm.robotframeworkplugin.psi.dto.ImportType;
+import com.github.nghiatm.robotframeworkplugin.psi.dto.VariableStatementDto;
 import com.github.nghiatm.robotframeworkplugin.psi.ref.PythonResolver;
 import com.github.nghiatm.robotframeworkplugin.psi.ref.RobotPythonClass;
 import com.github.nghiatm.robotframeworkplugin.psi.ref.RobotPythonFile;
 import com.github.nghiatm.robotframeworkplugin.psi.util.PerformanceCollector;
+import com.github.nghiatm.robotframeworkplugin.psi.util.VariableStatementUtil;
 import com.intellij.lang.ASTNode;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.psi.PsiElement;
@@ -150,8 +152,6 @@ public class HeadingImpl extends RobotPsiElementBase implements Heading {
 
     @NotNull
     private Collection<DefinedVariable> collectVariables() {
-        if (! containsVariables())
-            return Collections.emptySet();
         Collection<DefinedVariable> results = new LinkedHashSet<DefinedVariable>();
         if (containsVariables()) {
             for (PsiElement child : getChildren()) {
@@ -160,9 +160,35 @@ public class HeadingImpl extends RobotPsiElementBase implements Heading {
                 }
             }
         }
+        addVariableStatements(results);
         // now only collect its own defined variable
         // all variable defined in imported files is processed in RobotFileImpl.java
         return results;
+    }
+
+    /**
+     * Adds {@code VAR} statements with a non-local scope (TEST/SUITE/GLOBAL). They are visible
+     * outside the keyword/test case where they are declared, so they are exposed at file level.
+     * LOCAL variables stay scoped to their own keyword and are resolved there.
+     */
+    private void addVariableStatements(@NotNull Collection<DefinedVariable> results) {
+        boolean inTestCases = containsTestCases();
+        for (VariableDefinition definition : PsiTreeUtil.findChildrenOfType(this, VariableDefinition.class)) {
+            String scope = VariableStatementUtil.getNonLocalScope(definition);
+            if (scope == null) {
+                continue;
+            }
+            VariableDefinitionId identifier = VariableStatementUtil.getIdentifier(definition);
+            if (identifier == null) {
+                continue;
+            }
+            if (VariableStatementUtil.TEST.equals(scope) && !inTestCases) {
+                // a TEST scoped variable declared outside a test case stays local to its keyword
+                continue;
+            }
+            KeywordDefinition enclosing = PsiTreeUtil.getParentOfType(definition, KeywordDefinition.class);
+            results.add(new VariableStatementDto(identifier, identifier.getText(), scope, enclosing));
+        }
     }
 
     @NotNull
