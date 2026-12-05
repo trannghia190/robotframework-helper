@@ -55,7 +55,9 @@ intellijPlatform {
         version.set(provider { properties("pluginVersion") })
         ideaVersion {
             sinceBuild.set(properties("pluginSinceBuild"))
-            // untilBuild intentionally left unset -> no upper bound
+            // Explicitly clear the upper bound so the plugin is not capped at the
+            // build platform's version (2.x otherwise derives e.g. "242.*").
+            untilBuild.set(provider { null })
         }
 
         // Extract the <!-- Plugin description --> section from README.md
