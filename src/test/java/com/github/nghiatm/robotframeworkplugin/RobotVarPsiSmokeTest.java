@@ -1,5 +1,6 @@
 package com.github.nghiatm.robotframeworkplugin;
 
+import com.github.nghiatm.robotframeworkplugin.ide.inspections.compilation.RobotVariableNotFound;
 import com.github.nghiatm.robotframeworkplugin.psi.element.RobotFile;
 import com.github.nghiatm.robotframeworkplugin.psi.element.Variable;
 import com.github.nghiatm.robotframeworkplugin.psi.element.VariableDefinition;
@@ -81,6 +82,16 @@ public class RobotVarPsiSmokeTest extends BasePlatformTestCase {
         assertNotNull("completion should produce variants", lookup);
         assertTrue("GLOBAL var from another file should be offered: " + lookup,
                 lookup.contains("${GLOBAL_X}"));
+    }
+
+    public void testInlinePythonNotReportedAsUndefinedVariable() {
+        myFixture.configureByText("a.robot",
+                "*** Keywords ***\nK\n    Log    ${{ 1 + 2 }}\n");
+        RobotFile file = (RobotFile) myFixture.getFile();
+        Variable variable = PsiTreeUtil.findChildOfType(file, Variable.class);
+        assertNotNull("inline python should be a Variable PSI element", variable);
+        assertTrue("inline python must not be reported as an undefined variable",
+                new RobotVariableNotFound().skip(variable, false, null));
     }
 
     private Variable findVariableReference(String text) {

@@ -5,6 +5,7 @@
 
 ### Fixed
 - Parse inline Python evaluation `${{ 1 + 2 }}` as a single variable. Previously the trailing `}` was split off into a separate argument.
+- Do not report inline Python evaluation `${{ ... }}` as an undefined variable. It is an expression, not a variable reference, so the "variable definition not found" inspection no longer flags it.
 - Stop tokenizing the cells after control-flow reserved words as keyword calls. The arguments of `RETURN` and `EXCEPT`, the loop options of `WHILE` (`limit=`, `on_limit=`) and the value cells of `VAR` are now arguments. For example `limit=100` in `WHILE    True    limit=100` and `a` in `RETURN    a` used to be treated as undefined keyword calls.
 - Recognize multiline `VAR` definitions using `...` continuation together with the `separator=` option.
 

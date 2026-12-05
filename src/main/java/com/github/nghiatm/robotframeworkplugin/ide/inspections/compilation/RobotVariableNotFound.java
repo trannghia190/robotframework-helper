@@ -51,6 +51,10 @@ public class RobotVariableNotFound extends SimpleRobotInspection {
         }
 
         Variable variable = (Variable) element;
+        // inline Python evaluation (${{ ... }}) is an expression, not a variable reference
+        if (element.getText().startsWith("${{")) {
+            return true;
+        }
         if (StringUtils.isNotEmpty(element.getText())) {
             try {
                 if (RobotUtil.isChildOf(element, BracketSetting.class)) {
