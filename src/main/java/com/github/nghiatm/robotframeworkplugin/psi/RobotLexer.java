@@ -278,11 +278,15 @@ public class RobotLexer extends LexerBase {
                         this.level.push(RESERVED_WORD_CONTENT);
                     }
                 } else if (isVariable(this.position)) {
+                    // Inline Python (${{ ... }}) is a value expression and can never
+                    // be a variable definition target, even when it is the only cell
+                    // on its line.
+                    boolean inlinePython = isInlinePythonStart(this.position);
                     goToVariableEnd();
                     if (isTestTemplate){
                         this.currentToken = RobotTokenTypes.VARIABLE;
 
-                    } else if (isVariableDefinition(this.position)) {
+                    } else if (!inlinePython && isVariableDefinition(this.position)) {
 //                        goToNextNewLineOrSuperSpace();
                         this.currentToken = RobotTokenTypes.VARIABLE_DEFINITION;
                         if (isVariableDefineByKeyword()) {
@@ -360,11 +364,14 @@ public class RobotLexer extends LexerBase {
                         // this is a variable assignment inside a keyword definition: "${var} =  some keyword  arg1  arg2"
                         // next token may be another variable or a keyword
                         if (isVariable(this.position)) {
+                            // Inline Python (${{ ... }}) evaluates to a value, so it can
+                            // never be a variable definition target. Tokenize it as a plain
+                            // VARIABLE so the assignment is not seen as a second definition.
+                            boolean inlinePython = isInlinePythonStart(this.position);
                             goToVariableEnd();
-//                            if (isVariableDefinition(this.position)) {
-//                                goToNextNewLineOrSuperSpace();
-//                            }
-                            this.currentToken = RobotTokenTypes.VARIABLE_DEFINITION;
+                            this.currentToken = inlinePython
+                                    ? RobotTokenTypes.VARIABLE
+                                    : RobotTokenTypes.VARIABLE_DEFINITION;
                         } else {
                             goToNextNewLineOrSuperSpace();
                             this.level.push(KEYWORD);

@@ -95,6 +95,12 @@
                          enabledByDefault="true"
                          level="ERROR"
                          implementationClass="com.github.nghiatm.robotframeworkplugin.ide.inspections.compilation.RobotKeywordNotFound"/>
+        <localInspection language="Robot" shortName="RobotInlinePythonAsKeyword"
+                         bundle="messages.RobotBundle"
+                         key="INSP.NAME.inlinePython.keyword" groupPath="Robot" groupKey="INSP.GROUP.compilation"
+                         enabledByDefault="true"
+                         level="ERROR"
+                         implementationClass="com.github.nghiatm.robotframeworkplugin.ide.inspections.compilation.RobotInlinePythonAsKeyword"/>
         <localInspection language="Robot" shortName="RobotVariableNotFound"
                          bundle="messages.RobotBundle"
                          key="INSP.NAME.variable.undefined" groupPath="Robot" groupKey="INSP.GROUP.compilation"

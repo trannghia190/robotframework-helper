@@ -1,3 +1,10 @@
+## [1.2.10.7]
+### Added
+- Report an error when an inline Python expression `${{ ... }}` is used where a keyword name is expected, e.g. `${a}=    ${{ 1 + 2 }}`. Such a line is invalid (the cell after `${a}=` is a keyword name, and an expression evaluates to a value), so Robot Framework fails at run time with "Keyword name cannot be empty." The new `RobotInlinePythonAsKeyword` inspection flags it in the editor and suggests using `VAR` or `Set Variable`. Inline Python used as a keyword argument, an `IF`/`WHILE` condition, or the value of `VAR` is not reported.
+
+### Fixed
+- Do not tokenize an inline Python expression as a variable definition. Previously `${a}=    ${{ 1 + 2 }}` (and the standalone `${{ ... }}`) turned the expression into a second `VARIABLE_DEFINITION`.
+
 ## [1.2.10.6]
 ### Added
 - Structured test results in the Run tool window: a suite/test tree with pass/fail/skip status, failure messages and durations, built from TeamCity service messages emitted by the new bundled `rf_test_runner_listener.py`. Clicking a test node jumps to its definition in the `.robot` file via a `robot://` test locator.
