@@ -1,5 +1,7 @@
 # Python Debugger — Implementation Roadmap
 
+> Cập nhật lần cuối: 2026-12-08 (nhánh `develop`, plugin `1.2.10.5`).
+
 Status of the Python (.py file) debugger inside the
 RobotFramework Helper IntelliJ plugin.
 
@@ -32,34 +34,33 @@ local TCP socket.  Robot-level breakpoints still use the bundled
 
 ---
 
-## 🚧 P1 — In Progress
+## ✅ P1 — DONE
 
 | ID  | Feature                                  | Status   | Notes                                                                                  |
 |-----|------------------------------------------|----------|----------------------------------------------------------------------------------------|
-| 3   | Compound variable expansion (dict/list)  | **NOW**  | Currently `hasChildren=false`; user cannot expand dict/list/object                     |
+| 3   | Compound variable expansion (dict/list)  | **DONE** | `PyVariableValue.isCompound` + `computeChildren` → `CMD_GET_VARIABLE` qua `PydevdClient.requestVariableChildren`; children lazy, parse XML, expand đệ quy |
 
-### Scope for #3
+### Đã triển khai cho #3
 
-- Detect compound types from the `type` attribute of `<var>` (heuristic: starts with `dict`, `list`, `tuple`, `set`, custom class names — anything that's not a primitive `int/float/str/bool/None`).
-- Issue `CMD_GET_VARIABLE` (110) with the variable's `attrs` path to fetch children.  pydevd returns `<xml><var name="key" type="..." value="..."/>...</xml>`.
-- Build a child `XValue` per returned `<var>` row with lazy `getModifier` / `computeChildren`.  Recurse on demand when user clicks ▶.
-- Use the `attrs` path syntax: `obj\tattr1\tattr2` — pydevd splits on tabs and walks the resolver.
-- Avoid `CMD_GET_ARRAY` for now — pydevd's progressive-loading has buggy offset handling; one fetch is enough for typical Robot test dicts.
+- `isCompound(type)` heuristic: type không bắt đầu bằng primitive → compound (dict/list/tuple/set/custom class).
+- `CMD_GET_VARIABLE` (110) với `attrs` path (`obj\tattr1\tattr2`), parse XML trả về thành child `XValue`.
+- Con lazy, recurse khi user click ▶; `attrs` giữ nguyên chuỗi gốc pydevd emit (không decode).
+- Bỏ `CMD_GET_ARRAY` (offset handling lỗi) — một fetch đủ cho dict/list thường gặp.
 
 ---
 
 ## 📋 P2 — Important, Not Yet Started
 
-| ID  | Feature                                  | Notes                                                                 |
-|-----|------------------------------------------|-----------------------------------------------------------------------|
-| 1   | Step Into Python keyword from Robot line | Verify resume protocol on Robot-side listener sends `pydevd` STEP_INTO |
-| 2   | Python breakpoint syncing                | `CMD_SET_BREAK` works but verify hit counts and condition handling    |
-| 4   | Exception breakpoints                    | `CMD_SET_PY_EXCEPTION` (122) + listener-side listener change         |
-| 5   | Conditional breakpoints                  | `pydevd` supports `condition` field on `CMD_SET_BREAK`               |
-| 6   | Log message breakpoint                   | `pydevd` supports `log_message` field on `CMD_SET_BREAK`             |
-| 7   | Drop Frame / Resume Frame                | `CMD_SET_NEXT_STATEMENT` (113) — needs careful frame-id handling     |
-| 8   | Run to cursor (Python file)              | `CMD_RUN_TO_LINE` (118) on the cursor line in editor                  |
-| 9   | Step filters (skip stdlib)               | `pydevd_stepping` filters — register via DBG_SEND_TYPE_RUNTIME        |
+| ID  | Feature                                  | Status   | Notes                                                                 |
+|-----|------------------------------------------|----------|-----------------------------------------------------------------------|
+| 1   | Step Into Python keyword from Robot line | ❌ todo  | Verify resume protocol on Robot-side listener sends `pydevd` STEP_INTO |
+| 2   | Python breakpoint syncing                | 🟡 partial | `CMD_SET_BREAK` 10-field format đã dùng; chưa verify hit count / condition |
+| 4   | Exception breakpoints                    | 🟡 partial | `RobotExceptionBreakpointType` **đã đăng ký** nhưng **chưa nối** `CMD_SET_PY_EXCEPTION` (122) |
+| 5   | Conditional breakpoints                  | ❌ todo  | `cond`/`expr` hiện gửi `"None"`; `pydevd` hỗ trợ `condition` trên `CMD_SET_BREAK` |
+| 6   | Log message breakpoint                   | ❌ todo  | `pydevd` hỗ trợ `isLogpoint`/`log_message` trên `CMD_SET_BREAK`       |
+| 7   | Drop Frame / Resume Frame                | ❌ todo  | `CMD_SET_NEXT_STATEMENT` (113) — needs careful frame-id handling     |
+| 8   | Run to cursor (Python file)              | ❌ todo  | `CMD_RUN_TO_LINE` (118); hằng số đã khai báo nhưng chưa wire UI      |
+| 9   | Step filters (skip stdlib)               | ❌ todo  | `pydevd_stepping` filters — register via DBG_SEND_TYPE_RUNTIME        |
 
 ---
 

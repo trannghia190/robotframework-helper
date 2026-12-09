@@ -13,6 +13,10 @@ import com.intellij.execution.configurations.GeneralCommandLine;
 import com.intellij.execution.filters.TextConsoleBuilder;
 import com.intellij.execution.filters.TextConsoleBuilderFactory;
 import com.intellij.execution.filters.UrlFilter;
+import com.intellij.execution.testframework.sm.SMTestRunnerConnectionUtil;
+import com.intellij.execution.testframework.sm.runner.SMRunnerConsolePropertiesProvider;
+import com.intellij.execution.testframework.sm.runner.SMTRunnerConsoleProperties;
+import com.intellij.execution.testframework.ui.BaseTestsOutputConsoleView;
 import com.intellij.execution.process.KillableColoredProcessHandler;
 import com.intellij.execution.process.ProcessEvent;
 import com.intellij.execution.process.ProcessHandler;
@@ -161,6 +165,15 @@ public class RobotRunProfileState extends CommandLineState implements ProcessLis
             String listenerPath = extractDebugListener();
             cmd.add("--listener");
             cmd.add(toWslOrRuntimePath(pathMapper, listenerPath) + ":" + debugPort);
+        } else if (pydevdPort <= 0 && "robot.run".equals(module)) {
+            // Structured test-runner output: report progress as TeamCity service
+            // messages so the Run tool window shows a suite/test tree. This is
+            // only wired for plain `robot.run` (pabot fans out to child
+            // processes and would interleave the messages) and not in debug
+            // mode (the debugger has its own console and protocol).
+            String testListenerPath = extractTestListener();
+            cmd.add("--listener");
+            cmd.add(toWslOrRuntimePath(pathMapper, testListenerPath));
         }
 
         // color output
@@ -320,18 +333,42 @@ public class RobotRunProfileState extends CommandLineState implements ProcessLis
     @Override
     public ExecutionResult execute(Executor executor, ProgramRunner<?> runner) throws ExecutionException {
         ProcessHandler processHandler = startProcess();
-        ConsoleView consoleView = createAndAttachConsole(processHandler);
+        ConsoleView consoleView = createAndAttachConsole(processHandler, executor);
         return new DefaultExecutionResult(consoleView, processHandler, createActions(consoleView, processHandler));
     }
 
-    private ConsoleView createAndAttachConsole(ProcessHandler processHandler) {
-        TextConsoleBuilder builder = TextConsoleBuilderFactory.getInstance()
-                .createBuilder(environment.getProject());
-        builder.addFilter(new UrlFilter());
-        builder.addFilter(new RobotLocalFileHyperlinkFilter(environment.getProject()));
-        builder.addFilter(new RobotReportHyperlinkFilter(environment.getProject()));
-        ConsoleView consoleView = builder.getConsole();
-        consoleView.attachToProcess(processHandler);
+    /**
+     * Builds the SM (service-message) test console so the Run tool window shows
+     * a suite/test tree on the left and the plain robot output on the right.
+     * The bundled rf_test_runner_listener.py emits TeamCity service messages
+     * that the platform's OutputToGeneralTestEventsConverter turns into nodes.
+     *
+     * <p>The extra hyperlink filters (local files, reports) are still attached
+     * to the underlying console view.
+     */
+    private ConsoleView createAndAttachConsole(ProcessHandler processHandler, Executor executor) throws ExecutionException {
+        Project project = environment.getProject();
+
+        BaseTestsOutputConsoleView consoleView;
+        if (config instanceof SMRunnerConsolePropertiesProvider) {
+            SMTRunnerConsoleProperties properties =
+                    ((SMRunnerConsolePropertiesProvider) config).createTestConsoleProperties(executor);
+            consoleView = SMTestRunnerConnectionUtil.createAndAttachConsole(
+                    TESTFRAMEWORK_NAME, processHandler, properties);
+        } else {
+            // Fallback: plain text console (e.g. unusual config subclasses).
+            TextConsoleBuilder builder = TextConsoleBuilderFactory.getInstance().createBuilder(project);
+            builder.addFilter(new UrlFilter());
+            builder.addFilter(new RobotLocalFileHyperlinkFilter(project));
+            builder.addFilter(new RobotReportHyperlinkFilter(project));
+            ConsoleView textConsole = builder.getConsole();
+            textConsole.attachToProcess(processHandler);
+            return textConsole;
+        }
+
+        consoleView.addMessageFilter(new UrlFilter());
+        consoleView.addMessageFilter(new RobotLocalFileHyperlinkFilter(project));
+        consoleView.addMessageFilter(new RobotReportHyperlinkFilter(project));
         return consoleView;
     }
 
@@ -365,6 +402,27 @@ public class RobotRunProfileState extends CommandLineState implements ProcessLis
                     java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         } catch (java.io.IOException e) {
             throw new CantRunException("Failed to extract debug listener: " + e.getMessage());
+        }
+        return outFile.getAbsolutePath();
+    }
+
+    /**
+     * Extracts the bundled rf_test_runner_listener.py (which emits TeamCity
+     * service messages for the structured test tree) to a temp file and returns
+     * its path. The file is rewritten each run so plugin updates are picked up.
+     */
+    private static String extractTestListener() throws CantRunException {
+        String tmpDir = System.getProperty("java.io.tmpdir");
+        java.io.File outFile = new java.io.File(tmpDir, "rf_test_runner_listener.py");
+        try (java.io.InputStream in = RobotRunProfileState.class.getResourceAsStream(
+                "/debugger/rf_test_runner_listener.py")) {
+            if (in == null) {
+                throw new CantRunException("Bundled test runner listener not found in plugin resources.");
+            }
+            java.nio.file.Files.copy(in, outFile.toPath(),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        } catch (java.io.IOException e) {
+            throw new CantRunException("Failed to extract test runner listener: " + e.getMessage());
         }
         return outFile.getAbsolutePath();
     }

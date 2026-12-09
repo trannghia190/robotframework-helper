@@ -60,6 +60,15 @@ public class PatternUtil {
         if (text.endsWith(VARIABLE_CLOSE)) {
             text = text.substring(0, text.length() - 1);
         }
+        // Robot Framework allows a variable type annotation after the name, e.g.
+        // ${example: int}. The separator is a colon followed by a space, so the
+        // declared variable is `example`. Without the space (${a:int}) the colon
+        // is part of the name. Strip the annotation so a reference ${example}
+        // resolves to the typed definition.
+        int typeSeparator = text.indexOf(": ");
+        if (typeSeparator >= 0) {
+            text = text.substring(0, typeSeparator);
+        }
         if (text.isEmpty()) {
             return Pattern.quote(original);
         }

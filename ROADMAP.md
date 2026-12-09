@@ -1,105 +1,114 @@
 # Roadmap
 
-## Mục tiêu gần
+> Cập nhật lần cuối: 2026-12-08 — phản ánh trạng thái trên nhánh `develop`
+> (plugin `1.2.10.5`, `pluginSinceBuild=233`, target `PC-2024.2`).
+>
+> Ký hiệu: ✅ done · 🟡 partial · ❌ chưa làm · ⚪ nice-to-have
 
-### 1. Ổn định compatibility với IntelliJ/PyCharm mới
-- Hoàn tất việc bỏ các deprecated runtime warning còn lại.
-- Nâng `pluginSinceBuild` lên mốc phù hợp với phạm vi support thực tế.
-- Rà các extension point/action/run configuration để tránh `PluginException` trên build mới.
+---
 
-### 2. Củng cố performance của PSI / inspection / resolve
-- Tiếp tục giảm resolve lặp lại trong inspections.
-- Thêm guard/caching cho keyword/variable resolution qua import graph.
-- Tạo các repro case cho recursive keyword graph, file lớn, import sâu.
-- Theo dõi thêm các hotspot quanh `RobotFileImpl`, `HeadingImpl`, `RobotFileManager`.
+## Trạng thái các mục tiêu gần
 
-### 3. Hoàn thiện run/debug lifecycle
-- Kiểm tra lại đầy đủ run/debug sau các fix gần đây.
-- Thêm regression coverage cho:
-  - debug auto-stop
-  - run thường không báo lỗi framework quit unexpectedly
-  - action update thread / run configuration factory compatibility
-- Dọn các class/flow cũ không còn dùng nếu đã được thay bằng V2.
+### 1. Ổn định compatibility với IntelliJ/PyCharm mới — 🟡 (gần xong)
+- ✅ Bỏ các deprecated runtime warning lớn; build bằng IntelliJ Platform Gradle Plugin 2.x.
+- ✅ `pluginSinceBuild=233`, bỏ `untilBuild` upper bound (commit `60783fd`).
+- ✅ Fix resolution `BuiltIn` / `robot.libraries.*` trên PyCharm 2026.x (`findByQualifiedName` + path tie-break, không cache null).
+- ✅ Fix WSL path cho run và debug.
+- ❌ Còn `RobotOptionsProvider.getInstance(Project)` `@Deprecated` (~7 callsite) chưa thay bằng `getInstance()`.
 
-### 4. Audit và nâng compatibility với Robot Framework mới
-- Lập compatibility matrix theo từng nhóm feature từ User Guide / BuiltIn hiện tại:
-  - headings / settings
-  - control flow (`IF`, `ELSE IF`, `ELSE`, `END`, `TRY`, `EXCEPT`, `FINALLY`, `WHILE`)
-  - flow keywords (`BREAK`, `CONTINUE`, `RETURN`)
-  - variable syntax mới (`VAR`)
-  - task/template/group syntax
-  - BuiltIn keywords liên quan tạo variable và control flow
-- Với mỗi feature, đánh dấu rõ trạng thái:
-  - supported
-  - partial
-  - missing / risky
-- Tạo repro checklist thủ công cho mỗi feature ở sandbox IDE.
+### 2. Củng cố performance của PSI / inspection / resolve — 🟡
+- ✅ Cache key theo scope trong `RobotFileManager`; cache lookup theo import/resource.
+- ✅ Resolve poly-variant (multi-definition chooser) thay vì collapse về 1 kết quả.
+- ✅ Giảm false-negative của `RobotKeywordNotFound` / `RobotVariableNotFound` (dùng `multiResolve`).
+- ⚪ Chưa có repro case đo cho recursive keyword graph, file lớn, import sâu.
+- ⚪ Chưa có profiling hotspot quanh `RobotFileImpl`, `HeadingImpl`, `RobotFileManager`.
+
+### 3. Hoàn thiện run/debug lifecycle — ✅ (phần lớn, thiếu regression)
+- ✅ Debug auto-stop sau khi ENDED; fix double `onEnded`; fix resume sau `SET_VAR`.
+- ✅ Handshake ổn định (accept → READY); WSL path mapping.
+- ✅ Run/Pabot: `suiteName` + `--suite` (đọc `Name` setting lúc chạy).
+- ❌ Chưa có **automated regression test** cho các luồng run/debug.
+- ❌ `RobotRunConfigurationProducer` cũ vẫn còn file (đã `@Deprecated`, không đăng ký) — nên xoá.
+
+### 4. Audit và compatibility với Robot Framework mới — ✅ (phần lớn)
+- ✅ Headings / settings mới: `Name`, `Test Tags`, `Task Tags`, `Keyword Tags`, `Metadata`; setting names case-insensitive; `Postcondition`/`Post Condition`.
+- ✅ Control flow tokens: `IF`, `ELSE IF`, `ELSE`, `END`, `FOR`, `IN`, `IN RANGE/ENUMERATE/ZIP`, `WHILE` (kèm `limit=`/`on_limit=`), `TRY`/`EXCEPT`/`FINALLY`, `BREAK`/`CONTINUE`, `RETURN`, `GROUP`.
+- ✅ Condition của `IF`/`ELSE IF`/`WHILE` không còn bị báo "keyword not found".
+- ✅ `RETURN`/`EXCEPT`/`VAR` value/option cells được lex là argument.
+- ✅ `VAR ... scope=TEST|SUITE|GLOBAL`: parse + resolve scope-aware + completion (GLOBAL cross-file).
+- ✅ Inline Python `${{ ... }}` lex là 1 variable (kể cả dict literal), không bị báo undefined variable.
+- 🟡 Inline `IF` (condition + inline keyword body): đã lex/parse body nhưng **chưa có PSI statement riêng**.
+- 🟡 `GROUP` mới ở mức reserved word + recommendation, **chưa model thành block statement** trong parser/PSI.
+- ❌ Chưa lập **compatibility matrix xuất bản** (kẻ bảng supported/partial/missing theo từng feature).
+- ❌ Chưa verify debugger breakpoint mapping trên dòng `IF`/`TRY`/`WHILE`/`VAR`/`GROUP`.
+- ❌ Chưa verify run line marker / run config producer với các syntax mới.
 
 #### Checklist triển khai compatibility RF
-- [ ] Rà `RobotKeywordProvider` để bổ sung keyword/recommendation còn thiếu theo docs mới.
-- [ ] Rà `RobotLexer` để xác nhận tokenization đúng cho block syntax mới và syntax inline nếu có.
-- [ ] Rà `RobotParser` để xác định chỗ đang chỉ nhận diện token nhưng chưa model đúng statement/block semantics.
-- [ ] Kiểm tra explicit support cho `GROUP` syntax; nếu chưa có thì thêm vào backlog implementation đầu tiên.
-- [ ] Kiểm tra explicit support cho inline `IF`; nếu mới chỉ có recommendation thì đưa vào backlog parser/PSI.
-- [ ] Rà `ResolverUtils` để bỏ các mapping vá tạm nếu cần thay bằng support parser/PSI chuẩn hơn.
-- [ ] Kiểm tra `VAR` hiện mới được map ở resolver hay đã được parse/highlight/inspection đầy đủ.
-- [ ] Kiểm tra `RETURN`/`[Return]` compatibility để tránh lệch giữa syntax cũ và mới.
-- [ ] Kiểm tra inspections/completion/navigation trên các block syntax mới.
-- [ ] Kiểm tra debugger breakpoint mapping trên `IF` / `TRY` / `WHILE` / `VAR` / `GROUP` lines.
-- [ ] Kiểm tra run line marker / run configuration producer có bị ảnh hưởng bởi syntax mới không.
-- [ ] Sau khi chốt gaps, tách implementation thành các patch nhỏ theo thứ tự: parser/lexer → resolve/inspection → debug.
+- ✅ Rà `RobotKeywordProvider` — đã bổ sung toàn bộ reserved word block syntax mới.
+- ✅ Rà `RobotLexer` — tokenization đúng cho block syntax mới + inline python.
+- ✅ Rà `RobotParser` — condition statement tách riêng, VAR scope parse.
+- 🟡 `GROUP` — đã lex/recommend, chưa parse thành statement/block.
+- 🟡 inline `IF` — đã lex body, chưa có PSI statement riêng.
+- ❌ Rà `ResolverUtils` để bỏ mapping vá tạm (chưa audit xong).
+- ✅ `VAR` — đã parse + highlight + resolve scope-aware (vượt mức "chỉ map ở resolver").
+- 🟡 `RETURN`/`[Return]` — cần rà compatibility cũ/mới (chưa đóng).
+- 🟡 Inspections/completion/navigation trên block syntax mới — mới cover một phần.
+- ❌ Debugger breakpoint mapping trên `IF`/`TRY`/`WHILE`/`VAR`/`GROUP`.
+- ❌ Run line marker / run config producer với syntax mới.
+
+---
 
 ## Tính năng nên làm tiếp
 
-### 5. Structured test runner output
+### 5. Structured test runner output — 🟡 MVP xong
+- ✅ Hiển thị suite/test tree trong Run tool window (SM console qua `SMTestRunnerConnectionUtil`).
+- ✅ Parse pass/fail/skip/message/duration từ TeamCity service messages do listener Python phát.
+- ✅ Ctrl+Click từ node test → nhảy tới dòng định nghĩa (`RobotTestLocator`, protocol `robot://`).
+- ❌ Rerun failed tests (`createRerunFailedTestsAction` chưa override — còn nợ).
+- Ghi chú: `rf_test_runner_listener.py` emit `##teamcity[...]`; `RobotRunProfileState.execute()`
+  dùng `SMTestRunnerConnectionUtil.createAndAttachConsole`. Chỉ áp dụng cho `robot.run`
+  (không debug, không pabot). Fallback về text console khi config không phải SM provider.
 
-### 4. Structured test runner output
-- Hiển thị suite/test tree trong Run tool window.
-- Parse pass/fail/message tốt hơn thay vì chỉ console text.
-- Hỗ trợ rerun failed tests và điều hướng nhanh tới test lỗi.
+### 6. Nâng trải nghiệm debugger — 🟡
+- ✅ Variables cho scalar/list/dict/custom object (compound expansion qua `CMD_GET_VARIABLE`).
+- ✅ Edit variable (Set Value), watches, evaluate expression (xem `PYTHON_DEBUGGER_ROADMAP.md`).
+- ⚪ Watch/evaluate nâng cao + stack/context rõ hơn.
 
-### 5. Nâng trải nghiệm debugger
-- Hiển thị variables tốt hơn cho scalar/list/dict.
-- Cải thiện watch/evaluate/edit variable khi paused.
-- Nếu khả thi, mở rộng protocol listener để hỗ trợ stack/context rõ hơn.
-
-### 6. Cải thiện run configuration UX
-- Làm rõ profile/template args trong UI.
-- Hỗ trợ preset thuận tiện cho tag, variables, pabot, output dir.
-- Validate input tốt hơn trong editor cấu hình.
+### 7. Cải thiện run configuration UX — 🟡
+- ✅ `--suite` từ `Name` setting; "Run with tag" cho tag suite-level (regular + Pabot).
+- ❌ Preset thuận tiện cho tag/variables/pabot/output dir.
+- ❌ Validate input tốt hơn trong editor cấu hình.
+- ❌ Làm rõ profile/template args trong UI.
 
 ## Cải tiến chất lượng mã
 
-### 7. Giảm code cũ / deprecated nội bộ
-- Thay hết callsite của `RobotOptionsProvider.getInstance(Project)`.
-- Xem lại các producer cũ đã đánh dấu deprecated.
-- Loại bỏ logic trùng giữa run actions / pabot actions nếu có thể gộp an toàn.
+### 8. Giảm code cũ / deprecated nội bộ — 🟡
+- ❌ Thay hết callsite `RobotOptionsProvider.getInstance(Project)` (~7).
+- ❌ Xoá `RobotRunConfigurationProducer` cũ (đã deprecated, không đăng ký).
+- 🟡 Gộp logic trùng giữa run actions / pabot actions.
 
-### 8. Tăng độ tin cậy khi phát hành
-- Bổ sung test/repro checklist cho các luồng quan trọng:
-  - navigation / completion
-  - rename/refactor
-  - run / debug / pabot
-  - imports / variables / Python library resolution
-- Cập nhật changelog và compatibility matrix rõ hơn theo từng bản.
+### 9. Tăng độ tin cậy khi phát hành — 🟡
+- 🟡 Test hiện có: 11 test lexer/AST thuần JUnit + 2 platform smoke test (platform test
+  **hỏng headless** do `SettingsController`). Cần mở rộng cho navigation/rename/run/debug/imports.
+- 🟡 Changelog có cập nhật theo bản; **compatibility matrix** thì chưa có.
 
-## Thứ tự ưu tiên đề xuất
+---
 
-### Phase 1
-- Compatibility warnings
-- Resolver/inspection performance
-- Run/debug regression checks
+## Thứ tự ưu tiên đề xuất (đã cập nhật theo thực trạng)
 
-### Phase 2
-- Structured test runner output
-- Debugger UX improvements
-- Run configuration UX
+### Phase 1 — Dọn nợ kỹ thuật nhỏ (nhanh, rủi ro thấp)
+- Dọn `RobotOptionsProvider.getInstance(Project)` deprecated + xoá producer cũ.
+- Tick lại checklist RF còn 🟡 (đóng inline IF / GROUP PSI hoặc ghi rõ "won't model").
 
-### Phase 3
-- Refactor/deprecation cleanup
-- Inspection expansion
-- Project/structure view polish
+### Phase 2 — Tính năng giá trị cao
+- **Structured test runner output** (mục 5) — nợ lớn nhất, tác động UX rõ nhất.
+- Run configuration UX presets/validation.
+
+### Phase 3 — Độ sâu & độ tin cậy
+- Debugger P2 (exception/conditional/log breakpoint, run-to-cursor, step filters).
+- Automated regression cho run/debug; metrics repro cho performance.
+- Inspection expansion & structure view polish.
 
 ## Ghi chú
 - Nếu có freeze hoặc warning runtime mới, ưu tiên sửa trước khi thêm feature lớn.
-- Nếu muốn support từ 2023 trở lên, cân nhắc chốt `pluginSinceBuild=233` và dọn compatibility code theo mốc đó.
+- Giữ mốc `pluginSinceBuild=233` và dọn dần compatibility code theo mốc đó.

@@ -126,6 +126,7 @@ public class RobotParser implements PsiParser {
         PsiBuilder.Marker keywordStatementMarker = builder.mark();
         boolean seenGherkin = skipGherkin;
         boolean seenKeyword = false;
+        boolean seenArgument = false;
         boolean inline = false;
         while (!builder.eof()) {
             IElementType type = builder.getTokenType();
@@ -159,8 +160,17 @@ public class RobotParser implements PsiParser {
                     keywordStatementMarker.done(rootType);
                     return keywordStatementMarker;
                 }
+                seenArgument = true;
             } else if (type == RobotTokenTypes.VARIABLE_DEFINITION) {
-                if (seenKeyword) {
+                // A variable definition always begins a statement (an assignment
+                // such as `${a}=    Get Something`). If this statement has already
+                // consumed a keyword or arguments, the variable definition starts
+                // a new statement on the next line, so stop here instead of
+                // merging it into the current one. Without this, the WHILE loop
+                // options (`limit=`, `on_limit=`) would swallow the following
+                // `${a}=` line and `${a}` would no longer be a top-level
+                // definition, so references to it could not be resolved.
+                if (seenKeyword || seenArgument) {
                     break;
                 } else {
                     seenKeyword = true;

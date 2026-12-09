@@ -19,6 +19,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -300,5 +301,35 @@ public class RobotParserAstSmokeTest {
     public void inlinePythonIsSingleVariable() {
         List<String> flat = parseFlat(KEYWORD + "    Log    ${{ 1 + 2 }}\n");
         assertTrue("single variable token: " + flat, flat.contains("VARIABLE|${{ 1 + 2 }}"));
+    }
+
+    /**
+     * A variable definition on a new line after the WHILE loop options
+     * ({@code limit=}/{@code on_limit=}) must start its own top-level
+     * VARIABLE_DEFINITION statement, not be swallowed into the options'
+     * KEYWORD_STATEMENT. Otherwise a later reference to the variable cannot
+     * resolve to it.
+     */
+    @Test
+    public void variableDefinitionAfterWhileOptionsIsTopLevel() {
+        List<String> flat = parseFlat(
+                "*** Test Cases ***\nT\n"
+                        + "    WHILE    True    limit=100    on_limit=pass\n"
+                        + "        ${a}=    Get Something\n"
+                        + "        IF    ${a} == 1\n"
+                        + "            RETURN\n"
+                        + "        END\n"
+                        + "    END\n");
+        assertTrue("WHILE options: " + flat, flat.contains("ARGUMENT|limit=100"));
+        assertTrue("WHILE options: " + flat, flat.contains("ARGUMENT|on_limit=pass"));
+        int start = flat.indexOf("VARIABLE_DEFINITION|*");
+        assertTrue("a top-level VARIABLE_DEFINITION must wrap ${a}: " + flat, start >= 0);
+        assertTrue("${a} id: " + flat, flat.contains("VARIABLE_DEFINITION_ID|*"));
+        assertTrue("${a} token: " + flat, flat.contains("VARIABLE_DEFINITION|${a}"));
+        // The definition element must directly wrap its id (not be nested inside
+        // the WHILE-options KEYWORD_STATEMENT).
+        int idIndex = flat.indexOf("VARIABLE_DEFINITION_ID|*");
+        assertEquals("VARIABLE_DEFINITION|* must immediately precede its id: " + flat,
+                "VARIABLE_DEFINITION|*", flat.get(idIndex - 1));
     }
 }

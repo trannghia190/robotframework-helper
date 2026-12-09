@@ -1,3 +1,12 @@
+## [1.2.10.6]
+### Added
+- Structured test results in the Run tool window: a suite/test tree with pass/fail/skip status, failure messages and durations, built from TeamCity service messages emitted by the new bundled `rf_test_runner_listener.py`. Clicking a test node jumps to its definition in the `.robot` file via a `robot://` test locator.
+- Support the Robot Framework variable type annotation syntax `\${name: type}` (e.g. `\${example: int}`). The declared variable is `name` (the type is ignored for resolution), so a reference `\${example}` resolves to `\${example: int}`. Without the space, `\${a:int}` keeps the colon as part of the name, matching Robot Framework's behaviour.
+
+### Fixed
+- Do not report inline Python evaluation `${{ ... }}` that references variables inside it (e.g. `${{ str(${i}) }}`) as a "Usage of nested variable".
+- Resolve a variable defined with an assignment (`\${a}=    Get Something`) inside a `WHILE` loop that starts with the loop options (`limit=`, `on_limit=`). Previously the options statement swallowed the following assignment line, so `${a}` became a non-top-level variable definition and references to it could not be resolved. Defining the variable with `VAR` or calling a keyword before it worked around the problem.
+
 ## [1.2.10.5]
 ### Added
 - Resolve `VAR ... scope=TEST|SUITE|GLOBAL` variables across keywords and test cases. `GLOBAL` scoped `VAR` declarations from other files of the project are also offered in code completion.

@@ -94,6 +94,54 @@ public class RobotVarPsiSmokeTest extends BasePlatformTestCase {
                 new RobotVariableNotFound().skip(variable, false, null));
     }
 
+    public void testInlinePythonWithInnerReferenceIsNotNestedVariable() {
+        // ${{ str(${i}) }} is a single inline-python variable; the ${i} inside
+        // the expression must not make it look like a nested variable.
+        myFixture.configureByText("a.robot",
+                "*** Keywords ***\nK\n    Log    ${{ str(${i}) }}\n");
+        RobotFile file = (RobotFile) myFixture.getFile();
+        Variable pythonVariable = null;
+        for (Variable variable : PsiTreeUtil.findChildrenOfType(file, Variable.class)) {
+            if (variable.getText().startsWith("${{")) {
+                pythonVariable = variable;
+            }
+        }
+        assertNotNull("inline python variable should exist", pythonVariable);
+        assertFalse("inline python with an inner reference must not be 'nested'",
+                pythonVariable.isNested());
+    }
+
+    public void testAssignmentInsideWhileLoopResolves() {
+        // The ${a}= assignment follows the WHILE loop options (limit=, on_limit=).
+        // The options must not swallow the assignment, so ${a} in the IF must
+        // resolve to it.
+        myFixture.configureByText("a.robot",
+                "*** Test Cases ***\nT\n"
+                        + "    WHILE    True    limit=100    on_limit=pass\n"
+                        + "        ${a}=    Set Variable    1\n"
+                        + "        ${b}=    Set Variable    2\n"
+                        + "        IF    ${a} == ${b}\n"
+                        + "            RETURN\n"
+                        + "        END\n"
+                        + "    END\n");
+        Variable reference = findVariableReference("${a}");
+        assertNotNull("${a} reference should exist", reference);
+        assertTrue("${a} must resolve to its assignment inside the WHILE loop",
+                resolvesToAnything(reference));
+    }
+
+    public void testTypedVariableReferenceResolves() {
+        // ${answer: int} declares variable `answer` of type int; a reference to
+        // ${answer} must resolve to it.
+        myFixture.configureByText("a.robot",
+                "*** Test Cases ***\nT\n"
+                        + "    ${answer: int}=    Set Variable    42\n"
+                        + "    Log    ${answer}\n");
+        Variable reference = findVariableReference("${answer}");
+        assertNotNull("${answer} reference should exist", reference);
+        assertTrue("${answer} must resolve to ${answer: int}", resolvesToAnything(reference));
+    }
+
     private Variable findVariableReference(String text) {
         RobotFile file = (RobotFile) myFixture.getFile();
         for (Variable variable : PsiTreeUtil.findChildrenOfType(file, Variable.class)) {
